@@ -530,7 +530,7 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
 <script>
 (function () {
   if ('serviceWorker' in navigator) { window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); }); }
-  var APP_VERSION = 'v70';
+  var APP_VERSION = 'v71';
   /* Home screen apps hold on to old copies. On launch, look for a newer version and jump to it. */
   function checkForUpdate(manual) {
     return fetch(location.pathname + '?check=' + Date.now(), { cache: 'no-store' })
@@ -1233,12 +1233,12 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
     } }, 'A-Z by ' + (sortBy === 'last' ? 'last name' : 'first name')));
     viewEl.replaceChildren.apply(viewEl, chips);
     var authorKeys = Array.from(new Set(books.map(function (b) { return norm(b.author); }).filter(Boolean)));
-    var openCount = authorKeys.filter(function (k) { return !collapsed.has(k); }).length;
+    var openCount = authorKeys.filter(function (k) { return !collapsed.has(k); }).length + books.filter(function (b) { return b.series && !collapsed.has('s:' + norm(b.author) + '|' + norm(b.series)); }).length;
     foldEl.hidden = authorKeys.length < 2 && !books.some(function (b) { return String(b.series || '').trim(); });
     foldEl.replaceChildren(
       h('button', { class: 'fold-btn', type: 'button', disabled: collapsed.size === 0, onclick: function () { anchorKey = null; collapsed.clear(); saveCollapsed(); render(); } }, 'Expand all'),
       h('span', { class: 'fold-sep', 'aria-hidden': 'true', text: '|' }),
-      h('button', { class: 'fold-btn', type: 'button', disabled: openCount === 0, onclick: function () { anchorKey = null; authorKeys.forEach(function (k) { collapsed.add(k); }); saveCollapsed(); render(); } }, 'Collapse all'));
+      h('button', { class: 'fold-btn', type: 'button', disabled: openCount === 0, onclick: function () { anchorKey = null; authorKeys.forEach(function (k) { collapsed.add(k); }); books.forEach(function (b) { if (b.series) collapsed.add('s:' + norm(b.author) + '|' + norm(b.series)); }); saveCollapsed(); render(); } }, 'Collapse all'));
   }
 
   /* Shrink each title until all of it fits on its spine. */
