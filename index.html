@@ -219,7 +219,7 @@ select.in { padding-right: 8px; }
 .stag { font-size: 9px; font-weight: 700; letter-spacing: 0.03em; padding: 2px 6px; line-height: 1.2; flex: none; border-radius: 10px; background: #2A1F08; color: #EBC65A; white-space: nowrap; }
 .subrail .scount { font-size: 12px; font-weight: 400; white-space: nowrap; font-variant-numeric: tabular-nums; }
 @media (max-width: 520px) { .rail .count .ck { display: none; } }
-.rail .count .ck.strong { font-weight: 800; }
+.rail .count .ck.strong { font-weight: 800; background: var(--kindle); color: var(--kindle-fg); padding: 2px 8px; border-radius: 10px; margin-left: 4px; white-space: nowrap; }
 .rail .count { color: var(--rail-fg); line-height: 1; padding-top: 2px; font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 /* Every wrapped line is exactly 252px tall, so one repeating gradient draws a plank under each row. */
 .shelfrow {
@@ -532,7 +532,7 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
 (function () {
   if ('serviceWorker' in navigator) { window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); }); }
   function seriesNum(v) { var m = /\d+(?:[.,]\d+)?/.exec(String(v == null ? '' : v)); return m ? parseFloat(m[0].replace(',', '.')) : NaN; }
-  var APP_VERSION = 'v75';
+  var APP_VERSION = 'v76';
   /* Home screen apps hold on to old copies. On launch, look for a newer version and jump to it. */
   function checkForUpdate(manual) {
     return fetch(location.pathname + '?check=' + Date.now(), { cache: 'no-store' })
@@ -1331,7 +1331,7 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
             class: 'rail clickable' + (isCol ? ' closed' : ''), 'data-gk': gk, role: 'button', tabindex: '0', 'aria-expanded': String(!isCol),
             title: isCol ? 'Open this shelf' : 'Collapse this shelf', onclick: toggle,
             onkeydown: function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } }
-          }, h('span', { class: 'chev', 'aria-hidden': 'true' }), h('h2', authorLinkDoc(g.name) ? { class: 'plate haslink' + (isRd(g) ? ' reading' : isDone(g) ? ' done' : ''), title: 'Open website to check for new books by ' + g.name, onclick: function (e) { e.stopPropagation(); window.open(authorLinkDoc(g.name).link, '_blank', 'noopener'); } } : { class: 'plate' + (isRd(g) ? ' reading' : isDone(g) ? ' done' : '') }, h('span', { class: 'pl', text: g.name })), h('span', { class: 'count' }, plural(g.items.length, 'book'), h('span', { class: 'ck' + (isCol && k > 0 ? ' strong' : ''), text: ' · ' + k + ' in Kindle' })),
+          }, h('span', { class: 'chev', 'aria-hidden': 'true' }), h('h2', authorLinkDoc(g.name) ? { class: 'plate haslink' + (isRd(g) ? ' reading' : isDone(g) ? ' done' : ''), title: 'Open website to check for new books by ' + g.name, onclick: function (e) { e.stopPropagation(); window.open(authorLinkDoc(g.name).link, '_blank', 'noopener'); } } : { class: 'plate' + (isRd(g) ? ' reading' : isDone(g) ? ' done' : '') }, h('span', { class: 'pl', text: g.name })), h('span', { class: 'count' }, plural(g.items.length, 'book'), h('span', { class: 'ck' + (isCol && k > 0 ? ' strong' : ''), text: (isCol && k > 0 ? k + ' in Kindle' : ' · ' + k + ' in Kindle') })),
             h('button', { class: 'addbtn', type: 'button', title: 'Add a book to ' + g.name, 'aria-label': 'Add a book to ' + g.name, onclick: function (e) { e.stopPropagation(); openAdd(e.currentTarget, { author: g.name }); }, onkeydown: function (e) { e.stopPropagation(); } }, '+ Add'),
             h('button', { class: 'addbtn rmbtn', type: 'button', title: 'Edit ' + g.name, 'aria-label': 'Edit ' + g.name, onclick: function (e) { e.stopPropagation(); openRenameShelf(e.currentTarget, g); }, onkeydown: function (e) { e.stopPropagation(); } }, '✎'),
             h('button', { class: 'addbtn rmbtn', type: 'button', title: 'Remove ' + g.name + ' shelf', 'aria-label': 'Remove the ' + g.name + ' shelf', onclick: function (e) { e.stopPropagation(); openRemoveShelf(e.currentTarget, g); }, onkeydown: function (e) { e.stopPropagation(); } }, '✕'))];
