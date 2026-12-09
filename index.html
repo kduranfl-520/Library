@@ -331,6 +331,22 @@ select.in { padding-right: 8px; }
 .dragging, .dragging body { user-select: none; -webkit-user-select: none; }
 .droptarget { outline: 2px solid #E3B84A; outline-offset: -2px; filter: brightness(1.25); }
 #shelf [data-bid], #shelf [data-bid] img { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.infobtn { position: absolute; right: max(16px, env(safe-area-inset-right, 0px)); top: calc(env(safe-area-inset-top, 0px) + 14px); width: 26px; height: 26px; padding: 0; border-radius: 50%; border: 1.5px solid var(--brass); background: transparent; color: var(--brass); font: italic 700 15px/1 Georgia, "Times New Roman", serif; cursor: pointer; display: grid; place-items: center; z-index: 2; }
+.infobtn:active { background: rgba(255, 255, 255, 0.12); }
+.lg { display: grid; gap: 14px; margin: 4px 0 8px; }
+.lg h3 { margin: 6px 0 0; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.75; }
+.lgrow { display: grid; grid-template-columns: 112px 1fr; gap: 12px; align-items: center; }
+.lgrow p { margin: 0; font-size: 14px; line-height: 1.35; }
+.lgrow p b { font-weight: 700; }
+.lgsw { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 34px; padding: 5px 6px; border-radius: 6px; background: var(--wood-frame); color: var(--rail-fg); font-size: 12px; font-weight: 600; position: relative; }
+.lgsw .plate { height: 22px; font-size: 13px; padding: 3px 8px 0; }
+.lgsw .star { color: #E3B84A; font-size: 22px; line-height: 1; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.55)); }
+.lgsw .dot { width: 14px; height: 14px; border-radius: 50%; border: 2px solid #FFFFFF; background: var(--kindle); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4); }
+.lgsw .fin { position: relative; left: 0; bottom: 0; margin: 0; flex: none; }
+.lgsw .bar { width: 44px; height: 5px; border-radius: 2px; background: #1C8C8C; }
+.lgsw.gold { background: linear-gradient(#EBC65A, #C99A2E); color: #2A1F08; }
+.lgsw .addbtn { height: 20px; padding: 0 7px; font-size: 11px; }
+.lgsw .addbtn.rmbtn { width: 24px; padding: 0; }
 .brokenlist { display: grid; gap: 10px; margin: 8px 0; }
 .brokenrow { display: grid; gap: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); }
 .brokentxt { display: grid; gap: 2px; }
@@ -491,6 +507,7 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
 <body>
 <div class="wrap">
   <header class="top">
+    <button class="infobtn" id="infoBtn" type="button" aria-label="What the colors and icons mean" title="What the colors and icons mean">i</button>
     <h1>Kelly’s Library</h1>
     <p class="stats" id="stats">Loading your shelf</p>
     <div class="tools">
@@ -507,7 +524,7 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
 
 <script>
 (function () {
-  var APP_VERSION = 'v66';
+  var APP_VERSION = 'v67';
   /* Home screen apps hold on to old copies. On launch, look for a newer version and jump to it. */
   function checkForUpdate(manual) {
     return fetch(location.pathname + '?check=' + Date.now(), { cache: 'no-store' })
@@ -647,6 +664,7 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
   var qEl = document.getElementById('q');
   var scrim = document.getElementById('scrim');
   var sheet = document.getElementById('sheet');
+  document.getElementById('infoBtn').addEventListener('click', function (e) { openLegend(e.currentTarget); });
   var fab = document.getElementById('fab');
 
   function h(tag, attrs) {
@@ -2232,6 +2250,36 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
     document.addEventListener('click', function (e) { if (swallow > Date.now() && bookEl(e.target)) { e.stopPropagation(); e.preventDefault(); } }, true);
     window.addEventListener('keydown', function (e) { if (e.key === 'Escape' && drag) end(false); });
   })();
+
+  /* ---------- legend ---------- */
+  function openLegend(from) {
+    function row(sw, cls, text) { return h('div', { class: 'lgrow' }, h('div', { class: 'lgsw' + (cls ? ' ' + cls : '') }, sw), h('p', {}, text)); }
+    function b(t) { return h('b', { text: t }); }
+    var closeB = h('button', { class: 'btn primary', type: 'button', onclick: closeSheet }, 'Got it');
+    showSheet([
+      h('h2', { id: 'sheetTitle', text: 'What it all means' }),
+      h('div', { class: 'lg' },
+        h('h3', { text: 'Author name plates' }),
+        row(h('span', { class: 'plate' }, h('span', { class: 'pl', text: 'Author' })), '', [b('Plain plate (yellow or brown): '), 'nothing on this shelf is being read right now, and some books are still unfinished.']),
+        row(h('span', { class: 'plate reading' }, h('span', { class: 'pl', text: 'Author' })), '', [b('Teal glow: '), 'you are reading at least one book by this author. These shelves jump to the top of the page.']),
+        row(h('span', { class: 'plate done' }, h('span', { class: 'pl', text: 'Author' })), '', [b('Gray: '), 'every book on this shelf is marked Finished.']),
+        row(h('span', { class: 'plate haslink' }, h('span', { class: 'pl', text: 'Author' })), '', [b('Dotted underline: '), 'a website is saved for new books. Tap the name to open it. Tap anywhere else on the bar to open or close the shelf.']),
+        h('h3', { text: 'On the bookcase' }),
+        row(h('span', { class: 'star', text: '★' }), '', [b('Gold star, top-left corner: '), 'this author is still writing a series. It is invisible when off. Tap the corner to turn it on or off.']),
+        row(h('span', { class: 'dot' }), '', [b('Green circle above a book: '), 'the book is in your Kindle library. It is invisible when not, but you can still tap that spot to switch it.']),
+        row(h('span', { class: 'fin' }), '', [b('Gold check on a book: '), 'you finished it.']),
+        row(h('span', { class: 'bar' }), '', [b('Colored bar across the top of a book: '), 'you are reading it now.']),
+        h('h3', { text: 'Series bars' }),
+        row(h('span', { class: 'stag', text: 'COMPLETE' }), 'gold', [b('Gold bar with COMPLETE: '), 'the series is finished being published. Complete series sink to the bottom of the author. Turn it on with the ✓ on the bar or the Series Completed box when editing a book.']),
+        row([h('span', { class: 'addbtn', text: '+ Add' }), h('span', { class: 'addbtn rmbtn', text: '✎' }), h('span', { class: 'addbtn rmbtn', text: '✓' })], '', [b('Series buttons: '), 'add books to the series, rename it, mark it complete. Tap the bar itself to fold it up.']),
+        h('h3', { text: 'Author buttons' }),
+        row([h('span', { class: 'addbtn', text: '+ Add' }), h('span', { class: 'addbtn rmbtn', text: '✎' }), h('span', { class: 'addbtn rmbtn', text: '✕' })], '', [b('On the author bar: '), 'add books, edit the name or website, remove the shelf.']),
+        h('h3', { text: 'Handy things' }),
+        h('p', { class: 'hint', text: 'Touch and hold a book, then let go, to select it. Tap more books, then Move, then tap a series to put them there. Swipe left or right inside a book to go to the next one. Covers found online are kept as web links, and the app checks them once a day and lets you know if any stop loading. Backup is at the top, next to the filters.' })
+      ),
+      h('div', { class: 'actions' }, closeB)
+    ], from, closeB);
+  }
 
   /* ---------- wiring ---------- */
   /* The keyboard's Done/Go key should only close the keyboard, not save the sheet. */
