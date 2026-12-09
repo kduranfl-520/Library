@@ -206,7 +206,13 @@ select.in { padding-right: 8px; }
 .subrail .sname { margin-right: auto; min-width: 0; overflow-wrap: anywhere; }
 .subrail .sname { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .subrail .sname::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: var(--brass); vertical-align: 0; }
-.subrail.done { background: linear-gradient(#EBC65A, #C99A2E); color: #2A1F08; }
+.subrail.kin { background: var(--kindle); color: var(--kindle-fg); }
+.subrail.kin .addbtn { color: var(--kindle-fg); border-color: var(--kindle-fg); }
+.subrail.kin .addbtn.on { background: var(--kindle-fg); color: var(--kindle); }
+.subrail.kin .sname::before { background: var(--kindle-fg); }
+.subrail.done.kin::after { content: ''; position: absolute; left: 10px; top: 0; bottom: 0; width: 6px; background: var(--kindle); border-radius: 3px; }
+.subrail.done.kin { padding-left: 34px; }
+.subrail.done {  background: linear-gradient(#EBC65A, #C99A2E); color: #2A1F08; }
 .subrail.done .sname::before { background: #2A1F08; }
 .subrail.done .addbtn { color: #2A1F08; border-color: rgba(42, 31, 8, 0.6); }
 .subrail.done .addbtn.on { background: #2A1F08; border-color: #2A1F08; color: #EBC65A; }
@@ -344,6 +350,7 @@ select.in { padding-right: 8px; }
 .lgsw .dot { width: 14px; height: 14px; border-radius: 50%; border: 2px solid #FFFFFF; background: var(--kindle); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4); }
 .lgsw .fin { position: relative; left: 0; bottom: 0; margin: 0; flex: none; }
 .lgsw .bar { width: 44px; height: 5px; border-radius: 2px; background: #1C8C8C; }
+.lgsw.kin { background: var(--kindle); color: var(--kindle-fg); }
 .lgsw.gold { background: linear-gradient(#EBC65A, #C99A2E); color: #2A1F08; }
 .lgsw .addbtn { height: 20px; padding: 0 7px; font-size: 11px; }
 .lgsw .addbtn.rmbtn { width: 24px; padding: 0; }
@@ -524,7 +531,8 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
 
 <script>
 (function () {
-  var APP_VERSION = 'v67';
+  if ('serviceWorker' in navigator) { window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); }); }
+  var APP_VERSION = 'v69';
   /* Home screen apps hold on to old copies. On launch, look for a newer version and jump to it. */
   function checkForUpdate(manual) {
     return fetch(location.pathname + '?check=' + Date.now(), { cache: 'no-store' })
@@ -1351,9 +1359,10 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
                 return cmp(titleKey(ta), titleKey(tb));
               });
               var sdone = seriesIsDone(g.name, sr.name);
+              var allKin = (function () { var k = norm(g.name), n = norm(sr.name), m = books.filter(function (b) { return norm(b.author) === k && norm(b.series || '') === n; }); return m.length > 0 && m.every(function (b) { return b.inKindle; }); })();
               var sk2 = 's:' + gk + '|' + norm(sr.name), sCol = collapsed.has(sk2);
               var sToggle = function () { anchorKey = gk; if (collapsed.has(sk2)) collapsed.delete(sk2); else collapsed.add(sk2); saveCollapsed(); render(); };
-              kids.push(h('div', { class: 'subrail clickable' + (sdone ? ' done' : '') + (sCol ? ' closed' : ''), 'data-gk': gk, 'data-series': sr.name, role: 'button', tabindex: '0', 'aria-expanded': String(!sCol), title: sCol ? 'Open this series' : 'Collapse this series', onclick: sToggle, onkeydown: function (e) { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); sToggle(); } } }, h('span', { class: 'schev', 'aria-hidden': 'true' }), h('span', { class: 'sname', text: sr.name }), sdone ? h('span', { class: 'stag', title: 'Series complete' }, h('b', { text: '✓' }), h('span', { class: 'stxt', text: ' COMPLETE' })) : null, h('span', { class: 'scount', text: plural(sr.items.length, 'book') }),
+              kids.push(h('div', { class: 'subrail clickable' + (sdone ? ' done' : '') + (allKin ? ' kin' : '') + (sCol ? ' closed' : ''), 'data-gk': gk, 'data-series': sr.name, role: 'button', tabindex: '0', 'aria-expanded': String(!sCol), title: sCol ? 'Open this series' : 'Collapse this series', onclick: sToggle, onkeydown: function (e) { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); sToggle(); } } }, h('span', { class: 'schev', 'aria-hidden': 'true' }), h('span', { class: 'sname', text: sr.name }), sdone ? h('span', { class: 'stag', title: 'Series complete' }, h('b', { text: '✓' }), h('span', { class: 'stxt', text: ' COMPLETE' })) : null, h('span', { class: 'scount', text: plural(sr.items.length, 'book') }),
                 h('button', { class: 'addbtn', type: 'button', title: 'Add a book to ' + sr.name, 'aria-label': 'Add a book to ' + sr.name, onclick: function (e) { e.stopPropagation(); openAdd(e.currentTarget, { author: g.name, series: sr.name }); }, onkeydown: function (e) { e.stopPropagation(); } }, '+ Add'),
                 h('button', { class: 'addbtn rmbtn', type: 'button', title: 'Rename ' + sr.name, 'aria-label': 'Rename the series ' + sr.name, onclick: function (e) { e.stopPropagation(); openRenameSeries(e.currentTarget, g, sr); }, onkeydown: function (e) { e.stopPropagation(); } }, '✎'),
                 h('button', { class: 'addbtn rmbtn' + (sdone ? ' on' : ''), type: 'button', 'aria-pressed': String(sdone), title: sdone ? 'Series complete. Tap to undo' : 'Mark this series complete', 'aria-label': (sdone ? 'Unmark ' : 'Mark ') + sr.name + ' as complete', onclick: function (e) { e.stopPropagation(); toggleSeriesDone(g.name, sr.name); }, onkeydown: function (e) { e.stopPropagation(); } }, '✓')));
@@ -2270,6 +2279,7 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
         row(h('span', { class: 'fin' }), '', [b('Gold check on a book: '), 'you finished it.']),
         row(h('span', { class: 'bar' }), '', [b('Colored bar across the top of a book: '), 'you are reading it now.']),
         h('h3', { text: 'Series bars' }),
+        row(h('span', { class: 'sample-kin', text: 'Series' }), 'kin', [b('Green bar: '), 'every book in that series is in your Kindle library. A Complete (gold) series that is also all in Kindle keeps its gold bar with a green edge on the left.']),
         row(h('span', { class: 'stag', text: 'COMPLETE' }), 'gold', [b('Gold bar with COMPLETE: '), 'the series is finished being published. Complete series sink to the bottom of the author. Turn it on with the ✓ on the bar or the Series Completed box when editing a book.']),
         row([h('span', { class: 'addbtn', text: '+ Add' }), h('span', { class: 'addbtn rmbtn', text: '✎' }), h('span', { class: 'addbtn rmbtn', text: '✓' })], '', [b('Series buttons: '), 'add books to the series, rename it, mark it complete. Tap the bar itself to fold it up.']),
         h('h3', { text: 'Author buttons' }),
