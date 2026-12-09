@@ -531,7 +531,7 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
 (function () {
   if ('serviceWorker' in navigator) { window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); }); }
   function seriesNum(v) { var m = /\d+(?:[.,]\d+)?/.exec(String(v == null ? '' : v)); return m ? parseFloat(m[0].replace(',', '.')) : NaN; }
-  var APP_VERSION = 'v73';
+  var APP_VERSION = 'v74';
   /* Home screen apps hold on to old copies. On launch, look for a newer version and jump to it. */
   function checkForUpdate(manual) {
     return fetch(location.pathname + '?check=' + Date.now(), { cache: 'no-store' })
@@ -1647,7 +1647,12 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
     sheet.onsubmit = function (e) { e.preventDefault(); };
     var closeBtn = h('button', { class: 'btn', type: 'button', onclick: closeSheet }, 'Close');
     /* Swipe or tap the arrows to move through the books in shelf order without closing. */
-    var order = Array.prototype.map.call(shelf.querySelectorAll('[data-bid]'), function (el) { return el.getAttribute('data-bid'); });
+    var allEls = Array.prototype.slice.call(shelf.querySelectorAll('[data-bid]'));
+    function groupOf(el) { var c = el.closest('.case'), r = el.closest('.shelfrow'); return (c ? c.getAttribute('data-gk') : '') + '|' + (r && r.dataset.series ? 's:' + r.dataset.series : 'loose'); }
+    var mine = allEls.filter(function (el) { return el.getAttribute('data-bid') === b.id; })[0];
+    var myGroup = mine ? groupOf(mine) : null;
+    /* only move among books on the same series shelf (or the same author's loose books) */
+    var order = allEls.filter(function (el) { return !myGroup || groupOf(el) === myGroup; }).map(function (el) { return el.getAttribute('data-bid'); });
     var pos = order.indexOf(b.id);
     function go(step) {
       var id = order[pos + step];
