@@ -350,8 +350,8 @@ select.in { padding-right: 8px; }
 .lgsw .bar { width: 44px; height: 5px; border-radius: 2px; background: #1C8C8C; }
 .lgsw.kin { background: var(--kindle); color: var(--kindle-fg); }
 .lgsw.gold { background: linear-gradient(#EBC65A, #C99A2E); color: #2A1F08; }
-.lgsw .addbtn { height: 20px; padding: 0 7px; font-size: 11px; }
-.lgsw .addbtn.rmbtn { width: 24px; padding: 0; }
+.lgsw .addbtn { height: 20px; padding: 0 7px; font-size: 11px; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; line-height: 1; }
+.lgsw .addbtn.rmbtn { width: 24px; height: 24px; padding: 0; font-size: 13px; }
 .brokenlist { display: grid; gap: 10px; margin: 8px 0; }
 .brokenrow { display: grid; gap: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); }
 .brokentxt { display: grid; gap: 2px; }
@@ -530,7 +530,7 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
 <script>
 (function () {
   if ('serviceWorker' in navigator) { window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); }); }
-  var APP_VERSION = 'v71';
+  var APP_VERSION = 'v72';
   /* Home screen apps hold on to old copies. On launch, look for a newer version and jump to it. */
   function checkForUpdate(manual) {
     return fetch(location.pathname + '?check=' + Date.now(), { cache: 'no-store' })
