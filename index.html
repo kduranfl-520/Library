@@ -530,7 +530,8 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
 <script>
 (function () {
   if ('serviceWorker' in navigator) { window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); }); }
-  var APP_VERSION = 'v72';
+  function seriesNum(v) { var m = /\d+(?:[.,]\d+)?/.exec(String(v == null ? '' : v)); return m ? parseFloat(m[0].replace(',', '.')) : NaN; }
+  var APP_VERSION = 'v73';
   /* Home screen apps hold on to old copies. On launch, look for a newer version and jump to it. */
   function checkForUpdate(manual) {
     return fetch(location.pathname + '?check=' + Date.now(), { cache: 'no-store' })
@@ -1348,7 +1349,7 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
               return cmp(titleKey(a.name), titleKey(b.name));
             }).forEach(function (sr) {
               sr.items.sort(function (a, b) {
-                var na = parseFloat(a.seriesNo), nb = parseFloat(b.seriesNo);
+                var na = seriesNum(a.seriesNo), nb = seriesNum(b.seriesNo);
                 var ha = isFinite(na), hb = isFinite(nb);
                 if (ha && hb && na !== nb) return na - nb;
                 if (ha !== hb) return ha ? -1 : 1;
