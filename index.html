@@ -479,6 +479,9 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .pick:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
 .staged { display: grid; gap: 10px; }
+.crow { display: flex; gap: 8px; align-items: center; }
+.crow .cno { width: 62px; flex: none; text-align: center; padding-left: 4px; padding-right: 4px; }
+.crow .ctitle { flex: 1; min-width: 0; }
 .srow {
   display: grid; grid-template-columns: 44px minmax(0, 1fr) 36px; gap: 10px; align-items: start;
   padding: 10px; border: 1px solid var(--line); border-radius: 10px;
@@ -532,7 +535,7 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
 (function () {
   if ('serviceWorker' in navigator) { window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); }); }
   function seriesNum(v) { var m = /\d+(?:[.,]\d+)?/.exec(String(v == null ? '' : v)); return m ? parseFloat(m[0].replace(',', '.')) : NaN; }
-  var APP_VERSION = 'v77';
+  var APP_VERSION = 'v78';
   /* Home screen apps hold on to old copies. On launch, look for a newer version and jump to it. */
   function checkForUpdate(manual) {
     return fetch(location.pathname + '?check=' + Date.now(), { cache: 'no-store' })
@@ -1485,8 +1488,54 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
 
     function setMsg(t, err) { msg.textContent = t || ''; msg.className = 'msg' + (err ? ' err' : ''); }
 
+    /* Series mode: a series name is typed, so books are just a number and a title. */
+    function isSeries() { return !!seriesAdd.value.trim(); }
+    function nextStart() {
+      var k = norm(authorIn.value), n = norm(seriesAdd.value), mx = 0;
+      books.forEach(function (b) { if (norm(b.author) === k && norm(b.series || '') === n) { var v = seriesNum(b.seriesNo); if (v > mx) mx = Math.floor(v); } });
+      return mx + 1;
+    }
+    function fmtNo(v) { return String(Math.round(v * 100) / 100); }
+    /* Rows the person has not typed a number into follow the row before them (1, 2, 3 ... or 10, 11, 12 ...). */
+    function renumber() {
+      var prev = nextStart() - 1, first = true;
+      staged.forEach(function (s) {
+        if (s.file) return;
+        if (!s.manual) { s.no = isNaN(prev) ? '' : fmtNo(prev + 1); if (s.noEl) s.noEl.value = s.no; }
+        var v = seriesNum(s.no);
+        prev = isNaN(v) ? NaN : v;
+      });
+    }
+    function addRow(focusIt) {
+      if (saving) return;
+      staged.push({ file: null, url: '', title: '', no: '', inKindle: false, read: false, manual: false });
+      renumber(); renderStaged();
+      if (focusIt) { var ts = list.querySelectorAll('.ctitle'); var last = ts[ts.length - 1]; if (last) { try { last.focus(); } catch (e) {} setTimeout(function () { try { if (document.activeElement !== last) last.focus(); } catch (e) {} }, 0); } }
+    }
+
     function renderStaged() {
       list.replaceChildren.apply(list, staged.map(function (s) {
+        if (isSeries() && !s.file) {
+          var cno = h('input', { class: 'in cno', type: 'text', inputmode: 'decimal', value: s.no || '', placeholder: '#', 'aria-label': 'Number in series', autocomplete: 'off' });
+          s.noEl = cno;
+          cno.addEventListener('input', function () { s.no = cno.value; s.manual = cno.value.trim() !== ''; renumber(); });
+          var ct = h('input', { class: 'in ctitle', type: 'text', value: s.title, placeholder: 'Title', 'aria-label': 'Title', autocomplete: 'off', enterkeyhint: 'next' });
+          ct.addEventListener('input', function () { s.title = ct.value; });
+          ct.addEventListener('blur', function () { var v = titleCase(ct.value); if (v !== ct.value) { ct.value = v; s.title = v; } });
+          ct.addEventListener('keydown', function (e) {
+            if (e.key !== 'Enter') return;
+            e.preventDefault();
+            var i = staged.indexOf(s), nxt = null;
+            for (var j = i + 1; j < staged.length; j++) if (!staged[j].file) { nxt = staged[j]; break; }
+            if (nxt && nxt.titleEl) nxt.titleEl.focus(); else if (ct.value.trim()) addRow(true);
+          });
+          s.titleEl = ct;
+          var crm = h('button', { class: 'x', type: 'button', 'aria-label': 'Remove this row', onclick: function () {
+            if (saving) return;
+            staged.splice(staged.indexOf(s), 1); renumber(); renderStaged();
+          } }, '×');
+          return h('div', { class: 'crow' }, cno, ct, crm);
+        }
         var thumb = h('div', { class: 'thumb' }, s.url ? h('img', { src: s.url, alt: '' }) : h('div', { class: 'ph', text: 'No cover' }));
         var t = h('input', { class: 'in', type: 'text', value: s.title, placeholder: 'Title', 'aria-label': 'Title', autocomplete: 'off' });
         t.addEventListener('blur', function () { var v = titleCase(t.value); if (v !== t.value) { t.value = v; s.title = v; } });
@@ -1516,9 +1565,12 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
         } }, 'Find cover');
         return h('div', { class: 'srow' }, thumb, h('div', { class: 'scol' }, t, no, find, h('div', { class: 'chkrow' }, h('label', { class: 'chk' }, k, 'In Kindle'), h('label', { class: 'chk' }, rd, 'Mark as read'))), rm);
       }));
-      saveBtn.textContent = staged.length ? 'Add ' + plural(staged.length, 'book') : 'Add shelf only';
+      var ready = staged.filter(function (s) { return s.file || s.title.trim(); }).length;
+      saveBtn.textContent = isSeries() ? 'Add ' + plural(ready, 'book') : (staged.length ? 'Add ' + plural(staged.length, 'book') : 'Add shelf only');
       saveBtn.disabled = saving;
-      hint.hidden = staged.length > 0;
+      hint.hidden = staged.length > 0 || isSeries();
+      pickRow.hidden = isSeries();
+      addRowBtn.hidden = !isSeries();
     }
 
     fileIn.addEventListener('change', async function () {
@@ -1544,11 +1596,28 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
       staged.push({ file: null, url: '', title: '', inKindle: false }); setMsg(''); renderStaged();
     } }, 'Add without cover'));
 
+    var pickRow = h('div', { class: 'row' }, pickers);
+    var addRowBtn = h('button', { class: 'btn', type: 'button', onclick: function () { addRow(true); } }, '+ Add another row');
+    var wasSeries = isSeries();
+    function seriesChanged() {
+      var now = isSeries();
+      if (now && !staged.some(function (x) { return !x.file; })) { staged.push({ file: null, url: '', title: '', no: '', inKindle: false, read: false, manual: false }); }
+      if (now) renumber();
+      if (now !== wasSeries) { wasSeries = now; renderStaged(); }
+    }
+    seriesAdd.addEventListener('input', function () { if (isSeries() !== wasSeries) seriesChanged(); });
+    seriesAdd.addEventListener('change', seriesChanged);
+    authorIn.addEventListener('change', function () { if (isSeries()) renumber(); });
+
     sheet.onsubmit = async function (e) {
       e.preventDefault();
       if (saving) return;
       var author = authorIn.value.trim();
       if (!author) { setMsg('Enter the author first.', true); authorIn.focus(); return; }
+      if (isSeries()) {
+        staged = staged.filter(function (x) { return x.file || x.title.trim(); });
+        if (!staged.length) { setMsg('Enter at least one title.', true); renderStaged(); return; }
+      }
       if (!staged.length) {
         var k0 = norm(author);
         if (books.concat(emptyShelves).some(function (x) { return norm(x.author) === k0; })) { setMsg('That author already has a shelf.', true); return; }
@@ -1583,14 +1652,15 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
       }
     };
 
+    if (isSeries()) { staged.push({ file: null, url: '', title: '', no: '', inKindle: false, read: false, manual: false }); renumber(); }
     renderStaged();
     showSheet([
       h('h2', { id: 'sheetTitle', text: 'Add books' }),
       h('label', { class: 'field' }, h('span', { text: 'Author' }), authorIn, dl),
       h('label', { class: 'field' }, h('span', { text: 'Series' }), seriesAdd, seriesAddDl),
       numRow(seriesAdd),
-      h('div', { class: 'row' }, pickers),
-      hint, list, msg,
+      pickRow,
+      hint, list, addRowBtn, msg,
       h('div', { class: 'actions' }, cancelBtn, saveBtn)
     ], from, authorIn);
   }
