@@ -538,7 +538,7 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
 (function () {
   if ('serviceWorker' in navigator) { window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); }); }
   function seriesNum(v) { var m = /\d+(?:[.,]\d+)?/.exec(String(v == null ? '' : v)); return m ? parseFloat(m[0].replace(',', '.')) : NaN; }
-  var APP_VERSION = 'v89';
+  var APP_VERSION = 'v91';
   /* Home screen apps hold on to old copies. On launch, look for a newer version and jump to it. */
   function checkForUpdate(manual) {
     return fetch(location.pathname + '?check=' + Date.now(), { cache: 'no-store' })
@@ -1806,14 +1806,14 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
     }
     setThumb(b.coverId ? coverSrc(b.coverId) : '');
 
-    var titleIn = h('input', { id: 'eTitle', class: 'in', type: 'text', value: b.title || '', autocomplete: 'off' });
+    var titleIn = h('input', { id: 'eTitle', class: 'in ctitle', 'aria-label': 'Title', type: 'text', value: b.title || '', autocomplete: 'off' });
     titleIn.addEventListener('blur', function () { var v = titleCase(titleIn.value); if (v !== titleIn.value) titleIn.value = v; });
     var authorIn = h('input', { id: 'eAuthor', class: 'in', type: 'text', list: 'authorList2', value: b.author || '', autocomplete: 'off' });
     var dl = h('datalist', { id: 'authorList2' }, uniqueAuthors().map(function (a) { return h('option', { value: a }); }));
     var seriesIn = h('input', { id: 'eSeries', class: 'in', type: 'text', list: 'seriesList2', value: b.series || '', autocomplete: 'off', placeholder: 'Optional, e.g. Stormlight Archive' });
     seriesIn.addEventListener('blur', function () { var v = titleCase(seriesIn.value); if (v !== seriesIn.value) { seriesIn.value = v; } });
     var seriesDl = h('datalist', { id: 'seriesList2' }, uniqueSeries().map(function (a) { return h('option', { value: a }); }));
-    var seriesNoIn = h('input', { id: 'eSeriesNo', class: 'in', type: 'text', inputmode: 'decimal', value: b.seriesNo == null ? '' : String(b.seriesNo), autocomplete: 'off', placeholder: 'e.g. 1' });
+    var seriesNoIn = h('input', { id: 'eSeriesNo', class: 'in cno', type: 'text', inputmode: 'decimal', value: b.seriesNo == null ? '' : String(b.seriesNo), autocomplete: 'off', placeholder: '#', 'aria-label': 'Number in series' });
     var statusIn = h('select', { id: 'eStatus', class: 'in' },
       [['unread', 'Unread'], ['reading', 'Reading'], ['read', 'Finished']].map(function (o) { return h('option', { value: o[0], text: o[1] }); }));
     statusIn.value = b.status === 'reading' || b.status === 'read' ? b.status : 'unread';
@@ -1927,7 +1927,8 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
     }
     var readBtn = h('button', { class: 'btn', type: 'button' }, 'Find title from cover');
     var readBusy = false, altRow = h('div', { class: 'row' });
-    function syncRead() { readBtn.hidden = !!titleIn.value.trim() || !(b.coverId || newFile); if (titleIn.value.trim()) altRow.replaceChildren(); }
+    var readRow = h('div', { class: 'row' }, readBtn);
+    function syncRead() { readBtn.hidden = !!titleIn.value.trim() || !(b.coverId || newFile); readRow.hidden = readBtn.hidden && !altRow.children.length; altRow.hidden = !altRow.children.length; if (titleIn.value.trim()) altRow.replaceChildren(); }
     titleIn.addEventListener('input', syncRead);
     readBtn.onclick = async function () {
       if (readBusy || saving) return; readBusy = true; readBtn.disabled = true;
@@ -1949,12 +1950,11 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
     showSheet([
       h('h2', { id: 'sheetTitle', text: 'Edit book' }),
       h('div', { class: 'editcover' }, thumb, h('div', { class: 'row' }, coverCol)),
-      h('label', { class: 'field' }, h('span', { text: 'Title' }), titleIn),
-      h('div', { class: 'row' }, readBtn),
+      h('div', { class: 'field' }, h('span', { text: 'Number and title' }), h('div', { class: 'crow' }, seriesNoIn, titleIn)),
+      readRow,
       altRow,
       h('label', { class: 'field' }, h('span', { text: 'Author' }), authorIn, dl),
       h('label', { class: 'field' }, h('span', { text: 'Series' }), seriesIn, seriesDl),
-      h('label', { class: 'field' }, h('span', { text: 'Number in series' }), seriesNoIn),
       h('label', { class: 'field' }, h('span', { text: 'Reading status' }), statusIn),
       doneLbl,
       h('label', { class: 'chk' }, kindleIn, 'In my Kindle library'),
