@@ -538,7 +538,7 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
 (function () {
   if ('serviceWorker' in navigator) { window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); }); }
   function seriesNum(v) { var m = /\d+(?:[.,]\d+)?/.exec(String(v == null ? '' : v)); return m ? parseFloat(m[0].replace(',', '.')) : NaN; }
-  var APP_VERSION = 'v87';
+  var APP_VERSION = 'v88';
   /* Home screen apps hold on to old copies. On launch, look for a newer version and jump to it. */
   function checkForUpdate(manual) {
     return fetch(location.pathname + '?check=' + Date.now(), { cache: 'no-store' })
@@ -1934,7 +1934,7 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
       try {
         setMsg('Reading the cover…');
         var src = newFile ? (newFile.linkUrl || URL.createObjectURL(newFile)) : (isLink(b.coverId) ? b.coverId : urlCache.get(b.coverId));
-        var g = await readOneCover(src, authorIn.value, seriesIn.value);
+        var g = await readOneCover(src, authorIn.value, seriesIn.value, b.id);
         if (g) { titleIn.value = g; syncRead(); setMsg('Here is a first guess. Fix it if it is off, then save.'); titleIn.focus(); }
         else setMsg('Could not make out a title on this cover. Type it in.', true);
       } catch (e) { setMsg('Could not read this cover. Check your internet connection and try again.', true); }
@@ -2177,11 +2177,46 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
     return cv;
   }
   /* The title is usually the biggest lettering. Keep the large, confident words, in reading order, and leave out the author's name. */
-  function guessFromWords(words, author, series) {
+  /* Words from titles already saved. Words from the same author count most. */
+  function buildVocab(author, skipId) {
+    var own = new Set(), all = new Set(), k = norm(author);
+    books.forEach(function (b) {
+      if (b.id === skipId) return;
+      String(b.title || '').toLowerCase().split(/[^a-z0-9']+/).forEach(function (w) {
+        if (w.length < 4) return;
+        all.add(w); if (norm(b.author) === k) own.add(w);
+      });
+    });
+    return { own: own, all: all };
+  }
+  function lev(a, b) {
+    var m = a.length, n = b.length, d = [], i, j;
+    for (i = 0; i <= m; i++) d[i] = [i];
+    for (j = 1; j <= n; j++) d[0][j] = j;
+    for (i = 1; i <= m; i++) for (j = 1; j <= n; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    return d[m][n];
+  }
+  /* Returns the known word a misread word most likely meant, or '' if none is close enough. */
+  function snapWord(word, vocab) {
+    var w = String(word || '').toLowerCase().replace(/[^a-z0-9']/g, '');
+    if (!vocab || w.length < 4) return '';
+    if (vocab.own.has(w) || vocab.all.has(w)) return w;
+    var best = '', bd = 99;
+    function scan(set, maxD) { set.forEach(function (v) { if (Math.abs(v.length - w.length) > maxD) return; var d = lev(w, v); if (d <= maxD && d < bd) { bd = d; best = v; } }); }
+    scan(vocab.own, w.length >= 7 ? 2 : 1);
+    if (!best && w.length >= 5) scan(vocab.all, 1);
+    return best;
+  }
+  function guessFromWords(words, author, series, vocab) {
     var tok = function (t) { return String(t || '').toLowerCase().replace(/[^a-z0-9']/g, ''); };
     var skip = {}; norm(author).split(' ').forEach(function (w) { var k = tok(w); if (k) skip[k] = 1; });
     var ws = (words || []).map(function (w) { var bb = w.bbox || {}; return { t: String(w.text || '').replace(/[^A-Za-z0-9'’&!?.:,\-]/g, ''), h: (bb.y1 - bb.y0) || 0, y: bb.y0 || 0, x: bb.x0 || 0, c: w.confidence || 0 }; })
-      .filter(function (w) { return w.t.replace(/[^A-Za-z0-9]/g, '').length >= 2 && w.c >= 55 && /[A-Za-z]/.test(w.t) && !skip[tok(w.t)]; });
+      .map(function (w) {
+        var sn = snapWord(w.t, vocab);
+        if (sn && sn !== tok(w.t)) { w.t = sn; w.c = Math.max(w.c, 60); w.snapped = true; }
+        return w;
+      })
+      .filter(function (w) { return w.t.replace(/[^A-Za-z0-9]/g, '').length >= 2 && (w.c >= 55 || w.snapped) && /[A-Za-z]/.test(w.t) && !skip[tok(w.t)]; });
     if (!ws.length) return '';
     var mx0 = Math.max.apply(null, ws.map(function (w) { return w.h; }));
     ws.sort(function (a, b) { return Math.abs(a.y - b.y) > mx0 * 0.5 ? a.y - b.y : a.x - b.x; });
@@ -2201,18 +2236,18 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
     if (!ws.length) return '';
     var mx = Math.max.apply(null, ws.map(function (w) { return w.h; }));
     var big = ws.filter(function (w) { return w.h >= mx * 0.6; });
-    var joined = big.slice(0, 8).map(function (w) { return w.t; }).join(' ');
-    return titleCase(joined === joined.toUpperCase() ? joined.toLowerCase() : joined);
+    var joined = big.slice(0, 8).map(function (w) { return w.t.length > 1 && w.t === w.t.toUpperCase() ? w.t.toLowerCase() : w.t; }).join(' ');
+    return titleCase(joined);
   }
   /* One cover, one guess (used by the edit screen). */
-  async function readOneCover(src, author, series) {
+  async function readOneCover(src, author, series, skipId) {
     var T = await loadTesseract();
     if (!ocrWorker) { ocrWorker = await T.createWorker('eng'); try { await ocrWorker.setParameters({ tessedit_pageseg_mode: '11' }); } catch (e) {} }
     var cv = await canvasFromSrc(src);
     var out = await ocrWorker.recognize(cv);
     var d = out && out.data || {}, words = d.words;
     if (!words && d.blocks) { words = []; d.blocks.forEach(function (bl) { (bl.paragraphs || []).forEach(function (pg) { (pg.lines || []).forEach(function (ln) { (ln.words || []).forEach(function (w) { words.push(w); }); }); }); }); }
-    return guessFromWords(words, author, series);
+    return guessFromWords(words, author, series, buildVocab(author, skipId));
   }
   function openReadTitles(from) {
     var cands = books.filter(function (b) { return !String(b.title || '').trim() && b.coverId; });
@@ -2250,7 +2285,7 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
             var out = await ocrWorker.recognize(cv);
             var d = out && out.data || {}, words = d.words;
             if (!words && d.blocks) { words = []; d.blocks.forEach(function (bl) { (bl.paragraphs || []).forEach(function (pg) { (pg.lines || []).forEach(function (ln) { (ln.words || []).forEach(function (w) { words.push(w); }); }); }); }); }
-            guess = guessFromWords(words, b.author, b.series);
+            guess = guessFromWords(words, b.author, b.series, buildVocab(b.author, b.id));
           } catch (e) { guess = ''; }
           results.push({ b: b, guess: guess }); draw();
         }
