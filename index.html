@@ -538,7 +538,7 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
 (function () {
   if ('serviceWorker' in navigator) { window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); }); }
   function seriesNum(v) { var m = /\d+(?:[.,]\d+)?/.exec(String(v == null ? '' : v)); return m ? parseFloat(m[0].replace(',', '.')) : NaN; }
-  var APP_VERSION = 'v84';
+  var APP_VERSION = 'v85';
   /* Home screen apps hold on to old copies. On launch, look for a newer version and jump to it. */
   function checkForUpdate(manual) {
     return fetch(location.pathname + '?check=' + Date.now(), { cache: 'no-store' })
@@ -2158,14 +2158,30 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
     return cv;
   }
   /* The title is usually the biggest lettering. Keep the large, confident words, in reading order, and leave out the author's name. */
-  function guessFromWords(words, author) {
-    var skip = {}; norm(author).split(' ').forEach(function (w) { if (w) skip[w.replace(/[^a-z0-9']/g, '')] = 1; });
+  function guessFromWords(words, author, series) {
+    var tok = function (t) { return String(t || '').toLowerCase().replace(/[^a-z0-9']/g, ''); };
+    var skip = {}; norm(author).split(' ').forEach(function (w) { var k = tok(w); if (k) skip[k] = 1; });
     var ws = (words || []).map(function (w) { var bb = w.bbox || {}; return { t: String(w.text || '').replace(/[^A-Za-z0-9'’&!?.:,\-]/g, ''), h: (bb.y1 - bb.y0) || 0, y: bb.y0 || 0, x: bb.x0 || 0, c: w.confidence || 0 }; })
-      .filter(function (w) { return w.t.replace(/[^A-Za-z0-9]/g, '').length >= 2 && w.c >= 55 && /[A-Za-z]/.test(w.t) && !skip[w.t.toLowerCase().replace(/[^a-z0-9']/g, '')]; });
+      .filter(function (w) { return w.t.replace(/[^A-Za-z0-9]/g, '').length >= 2 && w.c >= 55 && /[A-Za-z]/.test(w.t) && !skip[tok(w.t)]; });
+    if (!ws.length) return '';
+    var mx0 = Math.max.apply(null, ws.map(function (w) { return w.h; }));
+    ws.sort(function (a, b) { return Math.abs(a.y - b.y) > mx0 * 0.5 ? a.y - b.y : a.x - b.x; });
+    /* the series name is already known, so take it out wherever it appears in a row */
+    var st0 = norm(series).split(' ').map(tok).filter(Boolean);
+    var forms = st0.length ? [st0] : [];
+    if (st0.length > 1 && st0[0] === 'the') forms.push(st0.slice(1));
+    forms.forEach(function (st) {
+      for (var i = 0; i + st.length <= ws.length;) {
+        var hit = true, mh = 0;
+        for (var j = 0; j < st.length; j++) { if (tok(ws[i + j].t) !== st[j]) { hit = false; break; } mh = Math.max(mh, ws[i + j].h); }
+        /* if the match is as big as other words, it may really be part of the title, so leave it */
+        var others = hit && mh >= mx0 * 0.9 && ws.some(function (w, k) { return (k < i || k >= i + st.length) && w.h >= mx0 * 0.9; });
+        if (hit && !others) ws.splice(i, st.length); else i++;
+      }
+    });
     if (!ws.length) return '';
     var mx = Math.max.apply(null, ws.map(function (w) { return w.h; }));
     var big = ws.filter(function (w) { return w.h >= mx * 0.6; });
-    big.sort(function (a, b) { return Math.abs(a.y - b.y) > mx * 0.5 ? a.y - b.y : a.x - b.x; });
     return titleCase(big.slice(0, 8).map(function (w) { return w.t; }).join(' '));
   }
   function openReadTitles(from) {
@@ -2204,7 +2220,7 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
             var out = await ocrWorker.recognize(cv);
             var d = out && out.data || {}, words = d.words;
             if (!words && d.blocks) { words = []; d.blocks.forEach(function (bl) { (bl.paragraphs || []).forEach(function (pg) { (pg.lines || []).forEach(function (ln) { (ln.words || []).forEach(function (w) { words.push(w); }); }); }); }); }
-            guess = guessFromWords(words, b.author);
+            guess = guessFromWords(words, b.author, b.series);
           } catch (e) { guess = ''; }
           results.push({ b: b, guess: guess }); draw();
         }
@@ -2225,7 +2241,7 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
     };
     showSheet([
       h('h2', { id: 'sheetTitle', text: 'Read titles from covers' }),
-      h('p', { class: 'hint', text: plural(cands.length, 'book') + ' with a cover and no title. The app reads the lettering on each cover and makes a first guess. Nothing is saved until you tap Save, and you can fix any guess.' }),
+      h('p', { class: 'hint', text: plural(cands.length, 'book') + ' with a cover and no title. The app reads the lettering on each cover and makes a first guess, leaving out the author and series names it already knows. Nothing is saved until you tap Save, and you can fix any guess.' }),
       list, msg,
       h('div', { class: 'actions' }, closeB, startB, saveB)
     ], from, null);
