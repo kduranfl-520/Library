@@ -532,7 +532,7 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
 (function () {
   if ('serviceWorker' in navigator) { window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); }); }
   function seriesNum(v) { var m = /\d+(?:[.,]\d+)?/.exec(String(v == null ? '' : v)); return m ? parseFloat(m[0].replace(',', '.')) : NaN; }
-  var APP_VERSION = 'v76';
+  var APP_VERSION = 'v77';
   /* Home screen apps hold on to old copies. On launch, look for a newer version and jump to it. */
   function checkForUpdate(manual) {
     return fetch(location.pathname + '?check=' + Date.now(), { cache: 'no-store' })
@@ -667,7 +667,7 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
   var collapsed = new Set();
   try { JSON.parse(localStorage.getItem('shelfCollapsed') || '[]').forEach(function (k) { collapsed.add(k); }); } catch (e) {}
   function saveCollapsed() { try { localStorage.setItem('shelfCollapsed', JSON.stringify(Array.from(collapsed))); } catch (e) {} }
-  var sortBy = 'last';
+  var sortBy = 'first';
   try { var so = localStorage.getItem('shelfSort'); if (so === 'first' || so === 'last') sortBy = so; } catch (e) {}
   var qEl = document.getElementById('q');
   var scrim = document.getElementById('scrim');
