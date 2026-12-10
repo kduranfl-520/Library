@@ -537,7 +537,7 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
 (function () {
   if ('serviceWorker' in navigator) { window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); }); }
   function seriesNum(v) { var m = /\d+(?:[.,]\d+)?/.exec(String(v == null ? '' : v)); return m ? parseFloat(m[0].replace(',', '.')) : NaN; }
-  var APP_VERSION = 'v82';
+  var APP_VERSION = 'v83';
   /* Home screen apps hold on to old copies. On launch, look for a newer version and jump to it. */
   function checkForUpdate(manual) {
     return fetch(location.pathname + '?check=' + Date.now(), { cache: 'no-store' })
@@ -713,7 +713,10 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
   /* Title Case: main words get a capital, small words (a, an, and, of, the, ...) stay lowercase unless first, last, or after a colon. Words you typed with their own capitals, like iPhone or VI, are left alone. */
   var SMALL_WORDS = /^(a|an|and|as|at|but|by|for|in|nor|of|on|or|so|the|to|up|via|vs|yet)$/i;
   function titleCase(str) {
-    var parts = String(str || '').replace(/\s+/g, ' ').trim().split(' ');
+    var flat = String(str || '').replace(/\s+/g, ' ').trim();
+    /* A title typed or pasted in ALL CAPS (more than one word) is lowered first so it can be cased properly. */
+    if (/[A-Z]/.test(flat) && flat === flat.toUpperCase() && flat.indexOf(' ') > 0) flat = flat.toLowerCase();
+    var parts = flat.split(' ');
     var n = parts.length;
     var out = parts.map(function (w, i) {
       var first = i === 0 || /[:\u2014\u2013]$|^-$/.test(parts[i - 1]) || parts.slice(0, i).every(function (x) { return /^#?\d+[.)]?$/.test(x); }), last = i === n - 1;
