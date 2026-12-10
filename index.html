@@ -555,7 +555,7 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
     var f = parseFloat(p.no), ip = String(Math.floor(f)), rest = p.no.indexOf('.') >= 0 ? p.no.slice(p.no.indexOf('.')) : '';
     return '(' + (ip.length < 2 ? '0' + ip : ip) + rest + ') ' + p.name;
   }
-  var APP_VERSION = 'v93';
+  var APP_VERSION = 'v94';
   /* Home screen apps hold on to old copies. On launch, look for a newer version and jump to it. */
   function checkForUpdate(manual) {
     return fetch(location.pathname + '?check=' + Date.now(), { cache: 'no-store' })
@@ -1824,6 +1824,11 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
     var newFile = null, saving = false;
     var msg = h('p', { class: 'msg', role: 'status' });
     function setMsg(t, err) { msg.textContent = t || ''; msg.className = 'msg' + (err ? ' err' : ''); }
+    /* Closing the edit screen goes back to the book screen. */
+    function backToView() {
+      var cb = books.filter(function (x) { return x.id === b.id; })[0] || b;
+      closeSheet(); openView(cb, from);
+    }
 
     var thumb = h('div', { class: 'thumb' });
     function setThumb(url) {
@@ -1941,7 +1946,7 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
         }
         if (newFile && b.coverId && assets) { try { await assets.delete(b.coverId); } catch (e2) {} }
         if ((newSpine || dropSpine) && b.spineId && assets) { try { await assets.delete(b.spineId); } catch (e3) {} }
-        sheetBusy = false; saving = false; closeSheet();
+        sheetBusy = false; saving = false; backToView();
       } catch (err) {
         saving = false; sheetBusy = false; saveBtn.disabled = false; setMsg(errText(err), true);
       }
@@ -1985,7 +1990,7 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
       h('label', { class: 'field' }, h('span', { text: 'Author' }), authorIn, dl),
       h('div', { class: 'field' }, h('span', { text: 'Series number and name' }), h('div', { class: 'crow' }, seriesNoSIn, seriesIn), seriesDl),
       msg,
-      h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: closeSheet }, 'Cancel'), saveBtn),
+      h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: backToView }, 'Cancel'), saveBtn),
       danger
     ], from, titleIn);
   }
