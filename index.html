@@ -537,7 +537,7 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
 (function () {
   if ('serviceWorker' in navigator) { window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); }); }
   function seriesNum(v) { var m = /\d+(?:[.,]\d+)?/.exec(String(v == null ? '' : v)); return m ? parseFloat(m[0].replace(',', '.')) : NaN; }
-  var APP_VERSION = 'v80';
+  var APP_VERSION = 'v81';
   /* Home screen apps hold on to old copies. On launch, look for a newer version and jump to it. */
   function checkForUpdate(manual) {
     return fetch(location.pathname + '?check=' + Date.now(), { cache: 'no-store' })
@@ -1468,6 +1468,22 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
     opener = null;
     if (!rerendered) { try { window.scrollTo(0, sheetY); } catch (e) {} }
   }
+  /* When the keyboard opens, fit the sheet into the visible part of the screen so its top stays reachable. */
+  (function () {
+    var vv = window.visualViewport;
+    if (!vv) return;
+    function fit() {
+      if (scrim.hidden) { scrim.style.top = scrim.style.height = scrim.style.bottom = ''; sheet.style.maxHeight = ''; return; }
+      var kb = window.innerHeight - vv.height - vv.offsetTop > 80 || vv.height < window.innerHeight - 80;
+      if (!kb) { scrim.style.top = scrim.style.height = scrim.style.bottom = ''; sheet.style.maxHeight = ''; return; }
+      scrim.style.top = vv.offsetTop + 'px'; scrim.style.height = vv.height + 'px'; scrim.style.bottom = 'auto';
+      sheet.style.maxHeight = (vv.height - 12) + 'px';
+      var a = document.activeElement;
+      if (a && sheet.contains(a) && a.scrollIntoView) { try { a.scrollIntoView({ block: 'center' }); } catch (e) {} }
+    }
+    vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit);
+    new MutationObserver(fit).observe(scrim, { attributes: true, attributeFilter: ['hidden'] });
+  })();
   scrim.addEventListener('mousedown', function (e) { if (e.target === scrim) closeSheet(); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !scrim.hidden) closeSheet(); });
 
