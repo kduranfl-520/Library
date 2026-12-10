@@ -480,8 +480,10 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
 .pick:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
 .staged { display: grid; gap: 10px; }
 .crow { display: flex; gap: 8px; align-items: center; }
-.crow .cno { width: 62px; flex: none; text-align: center; padding-left: 4px; padding-right: 4px; }
-.crow .ctitle { flex: 1; min-width: 0; }
+.crow .clrwrap { width: auto; flex: 1 1 0; min-width: 0; }
+.crow .clrwrap:has(> .cno) { flex: 0 0 60px; }
+.crow .clrwrap:has(> .cno) .clrbtn { display: none; }
+.crow .clrwrap > .cno { padding-left: 4px; padding-right: 4px; text-align: center; }
 .srow {
   display: grid; grid-template-columns: 44px minmax(0, 1fr) 36px; gap: 10px; align-items: start;
   padding: 10px; border: 1px solid var(--line); border-radius: 10px;
@@ -535,7 +537,7 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
 (function () {
   if ('serviceWorker' in navigator) { window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); }); }
   function seriesNum(v) { var m = /\d+(?:[.,]\d+)?/.exec(String(v == null ? '' : v)); return m ? parseFloat(m[0].replace(',', '.')) : NaN; }
-  var APP_VERSION = 'v78';
+  var APP_VERSION = 'v79';
   /* Home screen apps hold on to old copies. On launch, look for a newer version and jump to it. */
   function checkForUpdate(manual) {
     return fetch(location.pathname + '?check=' + Date.now(), { cache: 'no-store' })
