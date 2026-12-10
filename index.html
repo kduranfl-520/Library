@@ -525,6 +525,7 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
       <input id="q" class="in search" type="search" placeholder="Search title or author" aria-label="Search title or author" autocomplete="off">
       <div class="seg" id="seg" role="group" aria-label="Filter books"></div>
       <div class="seg" id="viewSeg" role="group" aria-label="Shelf view"></div>
+      <div class="seg" id="missBar" hidden><button class="chip" type="button" id="readTitlesBtn">Read titles from covers</button></div>
       <div class="fold" id="foldRow"></div>
     </div>
   </header>
@@ -537,7 +538,7 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
 (function () {
   if ('serviceWorker' in navigator) { window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); }); }
   function seriesNum(v) { var m = /\d+(?:[.,]\d+)?/.exec(String(v == null ? '' : v)); return m ? parseFloat(m[0].replace(',', '.')) : NaN; }
-  var APP_VERSION = 'v83';
+  var APP_VERSION = 'v84';
   /* Home screen apps hold on to old copies. On launch, look for a newer version and jump to it. */
   function checkForUpdate(manual) {
     return fetch(location.pathname + '?check=' + Date.now(), { cache: 'no-store' })
@@ -665,6 +666,7 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
   var shelf = document.getElementById('shelf');
   var statsEl = document.getElementById('stats');
   var segEl = document.getElementById('seg');
+  var missBar = document.getElementById('missBar');
   var viewEl = document.getElementById('viewSeg');
   var foldEl = document.getElementById('foldRow');
   var view = 'covers';
@@ -1204,6 +1206,7 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
     var defs = [['all', 'All', c.total], ['kindle', 'In Kindle', c.kindle], ['unread', 'Unread', c.unread], ['done', 'Finished', c.done]];
     if (c.missing) defs.push(['missing', 'Needs title', c.missing]);
     if (filter === 'missing' && !c.missing) filter = 'all';
+    missBar.hidden = filter !== 'missing';
     segEl.replaceChildren.apply(segEl, defs.map(function (d) {
       return h('button', { class: 'chip', type: 'button', 'aria-pressed': String(filter === d[0]), onclick: function () { filter = d[0]; render(); } },
         d[1], h('span', { class: 'n', text: String(d[2]) }));
@@ -2119,6 +2122,8 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
       h('div', { class: 'row' }, linkBtn),
       h('p', { class: 'hint', text: 'Covers are saved small to keep your phone light. This shrinks any older, bigger covers already saved.' }),
       h('div', { class: 'row' }, shrinkBtn),
+      h('p', { class: 'hint', text: 'For books that have a cover but no title, the app can read the lettering on the cover and suggest one. You check each guess before it is saved.' }),
+      h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', onclick: function () { openReadTitles(null); } }, 'Read titles from covers')),
       h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: closeSheet }, 'Close'))
     ], from, null);
   }
@@ -2128,6 +2133,104 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
     var t = e.target;
     if (t && t.tagName === 'IMG' && isLink(t.getAttribute('src'))) t.style.visibility = 'hidden';
   }, true);
+
+
+  /* ---------- read titles from covers (OCR) ---------- */
+  var ocrWorker = null;
+  function loadTesseract() {
+    if (window.Tesseract) return Promise.resolve(window.Tesseract);
+    return new Promise(function (res, rej) {
+      var sc = document.createElement('script');
+      sc.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+      sc.onload = function () { window.Tesseract ? res(window.Tesseract) : rej(new Error('no ocr')); };
+      sc.onerror = function () { rej(new Error('load')); };
+      document.head.appendChild(sc);
+    });
+  }
+  async function coverBitmapUrl(b) {
+    var id = b.coverId, src = isLink(id) ? id : urlCache.get(id);
+    if (!src) throw new Error('nocover');
+    var blob = await (await fetch(src, { mode: 'cors' })).blob();
+    var img = await new Promise(function (res, rej) { var u = URL.createObjectURL(blob), i = new Image(); i.onload = function () { URL.revokeObjectURL(u); res(i); }; i.onerror = function () { URL.revokeObjectURL(u); rej(new Error('img')); }; i.src = u; });
+    var W = 1100, sc = Math.min(2, W / img.naturalWidth), cv = document.createElement('canvas');
+    cv.width = Math.round(img.naturalWidth * sc); cv.height = Math.round(img.naturalHeight * sc);
+    var cx = cv.getContext('2d'); cx.drawImage(img, 0, 0, cv.width, cv.height);
+    return cv;
+  }
+  /* The title is usually the biggest lettering. Keep the large, confident words, in reading order, and leave out the author's name. */
+  function guessFromWords(words, author) {
+    var skip = {}; norm(author).split(' ').forEach(function (w) { if (w) skip[w.replace(/[^a-z0-9']/g, '')] = 1; });
+    var ws = (words || []).map(function (w) { var bb = w.bbox || {}; return { t: String(w.text || '').replace(/[^A-Za-z0-9'’&!?.:,\-]/g, ''), h: (bb.y1 - bb.y0) || 0, y: bb.y0 || 0, x: bb.x0 || 0, c: w.confidence || 0 }; })
+      .filter(function (w) { return w.t.replace(/[^A-Za-z0-9]/g, '').length >= 2 && w.c >= 55 && /[A-Za-z]/.test(w.t) && !skip[w.t.toLowerCase().replace(/[^a-z0-9']/g, '')]; });
+    if (!ws.length) return '';
+    var mx = Math.max.apply(null, ws.map(function (w) { return w.h; }));
+    var big = ws.filter(function (w) { return w.h >= mx * 0.6; });
+    big.sort(function (a, b) { return Math.abs(a.y - b.y) > mx * 0.5 ? a.y - b.y : a.x - b.x; });
+    return titleCase(big.slice(0, 8).map(function (w) { return w.t; }).join(' '));
+  }
+  function openReadTitles(from) {
+    var cands = books.filter(function (b) { return !String(b.title || '').trim() && b.coverId; });
+    var msg = h('p', { class: 'msg', role: 'status' });
+    function setMsg(t, err) { msg.textContent = t || ''; msg.className = 'msg' + (err ? ' err' : ''); }
+    var closeB = h('button', { class: 'btn', type: 'button', onclick: closeSheet }, 'Cancel');
+    if (!cands.length) {
+      showSheet([h('h2', { id: 'sheetTitle', text: 'Read titles from covers' }), h('p', { class: 'hint', text: 'Every book that has a cover already has a title.' }), h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: closeSheet }, 'Close'))], from, null);
+      return;
+    }
+    var list = h('div', { class: 'brokenlist' }), results = [], stop = false, running = false;
+    var startB = h('button', { class: 'btn primary', type: 'button' }, 'Read ' + plural(cands.length, 'cover'));
+    var saveB = h('button', { class: 'btn primary', type: 'button', hidden: true }, 'Save titles');
+    function draw() {
+      list.replaceChildren.apply(list, results.map(function (r) {
+        var inp = h('input', { class: 'in', type: 'text', value: r.guess, placeholder: 'No guess. Type a title', 'aria-label': 'Title', autocomplete: 'off' });
+        inp.addEventListener('input', function () { r.guess = inp.value; });
+        inp.addEventListener('blur', function () { var v = titleCase(inp.value); if (v !== inp.value) { inp.value = v; r.guess = v; } });
+        var src = coverSrc(r.b.coverId, true);
+        return h('div', { class: 'srow' }, h('div', { class: 'thumb' }, src ? h('img', { src: src, alt: '' }) : h('div', { class: 'ph', text: 'No cover' })), h('div', { class: 'scol' }, inp, h('span', { class: 'by', text: authorName(r.b) })));
+      }));
+    }
+    startB.onclick = async function () {
+      if (running) return; running = true; startB.disabled = true; results = []; stop = false;
+      try {
+        setMsg('Getting the reader ready. This needs internet the first time…');
+        var T = await loadTesseract();
+        if (!ocrWorker) { ocrWorker = await T.createWorker('eng'); try { await ocrWorker.setParameters({ tessedit_pageseg_mode: '11' }); } catch (e) {} }
+        for (var i = 0; i < cands.length && !stop; i++) {
+          var b = cands[i];
+          setMsg('Reading ' + (i + 1) + ' of ' + cands.length + '…');
+          var guess = '';
+          try {
+            var cv = await coverBitmapUrl(b);
+            var out = await ocrWorker.recognize(cv);
+            var d = out && out.data || {}, words = d.words;
+            if (!words && d.blocks) { words = []; d.blocks.forEach(function (bl) { (bl.paragraphs || []).forEach(function (pg) { (pg.lines || []).forEach(function (ln) { (ln.words || []).forEach(function (w) { words.push(w); }); }); }); }); }
+            guess = guessFromWords(words, b.author);
+          } catch (e) { guess = ''; }
+          results.push({ b: b, guess: guess }); draw();
+        }
+        var found = results.filter(function (r) { return r.guess; }).length;
+        setMsg('Found a guess for ' + found + ' of ' + results.length + '. Fix any that are off, then save. Blank ones are skipped.');
+        saveB.hidden = false; startB.hidden = true;
+      } catch (e) {
+        setMsg('Could not load the reader. Check your internet connection and try again.', true); startB.disabled = false;
+      }
+      running = false;
+    };
+    saveB.onclick = async function () {
+      saveB.disabled = true; var n = 0;
+      try {
+        for (var i = 0; i < results.length; i++) { var t = titleCase(results[i].guess); if (!t) continue; await db.doc('books/' + results[i].b.id).update({ title: t }); n++; }
+        closeSheet();
+      } catch (e) { setMsg('Saved ' + n + ', then stopped. Tap save again to continue.', true); saveB.disabled = false; }
+    };
+    showSheet([
+      h('h2', { id: 'sheetTitle', text: 'Read titles from covers' }),
+      h('p', { class: 'hint', text: plural(cands.length, 'book') + ' with a cover and no title. The app reads the lettering on each cover and makes a first guess. Nothing is saved until you tap Save, and you can fix any guess.' }),
+      list, msg,
+      h('div', { class: 'actions' }, closeB, startB, saveB)
+    ], from, null);
+  }
+  document.getElementById('readTitlesBtn').addEventListener('click', function (e) { openReadTitles(e.currentTarget); });
 
 /* ---------- broken cover links ---------- */
   var LINKCHECK_KEY = 'lib-linkcheck-at', linkCheckBusy = false;
