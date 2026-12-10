@@ -525,7 +525,7 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
       <input id="q" class="in search" type="search" placeholder="Search title or author" aria-label="Search title or author" autocomplete="off">
       <div class="seg" id="seg" role="group" aria-label="Filter books"></div>
       <div class="seg" id="viewSeg" role="group" aria-label="Shelf view"></div>
-      <div class="seg" id="missBar" hidden><button class="chip" type="button" id="readTitlesBtn">Read titles from covers</button></div>
+      <div class="seg" id="missBar" hidden><button class="chip" type="button" id="readTitlesBtn">Find titles from covers</button></div>
       <div class="fold" id="foldRow"></div>
     </div>
   </header>
@@ -538,7 +538,7 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
 (function () {
   if ('serviceWorker' in navigator) { window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); }); }
   function seriesNum(v) { var m = /\d+(?:[.,]\d+)?/.exec(String(v == null ? '' : v)); return m ? parseFloat(m[0].replace(',', '.')) : NaN; }
-  var APP_VERSION = 'v88';
+  var APP_VERSION = 'v89';
   /* Home screen apps hold on to old copies. On launch, look for a newer version and jump to it. */
   function checkForUpdate(manual) {
     return fetch(location.pathname + '?check=' + Date.now(), { cache: 'no-store' })
@@ -1925,19 +1925,22 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
       doneIn.disabled = !sv; doneLbl.style.opacity = sv ? '' : '0.5';
       if (!doneTouched) doneIn.checked = !!sv && seriesIsDone(au, sv);
     }
-    var readBtn = h('button', { class: 'btn', type: 'button' }, 'Read title from cover');
-    var readBusy = false;
-    function syncRead() { readBtn.hidden = !!titleIn.value.trim() || !(b.coverId || newFile); }
+    var readBtn = h('button', { class: 'btn', type: 'button' }, 'Find title from cover');
+    var readBusy = false, altRow = h('div', { class: 'row' });
+    function syncRead() { readBtn.hidden = !!titleIn.value.trim() || !(b.coverId || newFile); if (titleIn.value.trim()) altRow.replaceChildren(); }
     titleIn.addEventListener('input', syncRead);
     readBtn.onclick = async function () {
       if (readBusy || saving) return; readBusy = true; readBtn.disabled = true;
       try {
-        setMsg('Reading the cover…');
-        var src = newFile ? (newFile.linkUrl || URL.createObjectURL(newFile)) : (isLink(b.coverId) ? b.coverId : urlCache.get(b.coverId));
-        var g = await readOneCover(src, authorIn.value, seriesIn.value, b.id);
-        if (g) { titleIn.value = g; syncRead(); setMsg('Here is a first guess. Fix it if it is off, then save.'); titleIn.focus(); }
-        else setMsg('Could not make out a title on this cover. Type it in.', true);
-      } catch (e) { setMsg('Could not read this cover. Check your internet connection and try again.', true); }
+        setMsg('Looking up the author\u2019s books\u2026');
+        var blob = newFile ? newFile : await coverBlobFor(b);
+        var r = await guessFromCatalog(blob, { id: b.id, author: authorIn.value, series: seriesIn.value }, function (n, t) { setMsg('Comparing ' + n + ' of ' + t + '\u2026'); });
+        var alts = (r.alts || []);
+        altRow.replaceChildren.apply(altRow, alts.map(function (a) { return h('button', { class: 'btn', type: 'button', onclick: function () { titleIn.value = a; syncRead(); setMsg('Fix it if it is off, then save.'); } }, a); }));
+        if (r.best) { titleIn.value = r.best; syncRead(); altRow.replaceChildren.apply(altRow, alts.filter(function (a) { return a !== r.best; }).map(function (a) { return h('button', { class: 'btn', type: 'button', onclick: function () { titleIn.value = a; syncRead(); } }, a); })); setMsg('Best match. Fix it if it is off, then save.'); }
+        else if (alts.length) setMsg('Not sure. Tap the closest title below, or type it.');
+        else setMsg(whyText(r.error) || 'No match found. Type the title.', true);
+      } catch (e) { setMsg('Could not look this up. Check your internet connection and try again.', true); }
       readBusy = false; readBtn.disabled = false;
     };
     doneIn.addEventListener('change', function () { doneTouched = true; });
@@ -1948,6 +1951,7 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
       h('div', { class: 'editcover' }, thumb, h('div', { class: 'row' }, coverCol)),
       h('label', { class: 'field' }, h('span', { text: 'Title' }), titleIn),
       h('div', { class: 'row' }, readBtn),
+      altRow,
       h('label', { class: 'field' }, h('span', { text: 'Author' }), authorIn, dl),
       h('label', { class: 'field' }, h('span', { text: 'Series' }), seriesIn, seriesDl),
       h('label', { class: 'field' }, h('span', { text: 'Number in series' }), seriesNoIn),
@@ -2138,8 +2142,8 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
       h('div', { class: 'row' }, linkBtn),
       h('p', { class: 'hint', text: 'Covers are saved small to keep your phone light. This shrinks any older, bigger covers already saved.' }),
       h('div', { class: 'row' }, shrinkBtn),
-      h('p', { class: 'hint', text: 'For books that have a cover but no title, the app can read the lettering on the cover and suggest one. You check each guess before it is saved.' }),
-      h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', onclick: function () { openReadTitles(null); } }, 'Read titles from covers')),
+      h('p', { class: 'hint', text: 'For books that have a cover but no title, the app can look up the author’s books online and suggest the one whose cover matches. You check each guess before it is saved.' }),
+      h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', onclick: function () { openReadTitles(null); } }, 'Find titles from covers')),
       h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: closeSheet }, 'Close'))
     ], from, null);
   }
@@ -2151,103 +2155,102 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
   }, true);
 
 
-  /* ---------- read titles from covers (OCR) ---------- */
-  var ocrWorker = null;
-  function loadTesseract() {
-    if (window.Tesseract) return Promise.resolve(window.Tesseract);
-    return new Promise(function (res, rej) {
-      var sc = document.createElement('script');
-      sc.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
-      sc.onload = function () { window.Tesseract ? res(window.Tesseract) : rej(new Error('no ocr')); };
-      sc.onerror = function () { rej(new Error('load')); };
-      document.head.appendChild(sc);
+  /* ---------- guess titles by matching the cover against the author's books online ---------- */
+  var catCache = new Map();
+  function cleanCatTitle(t) { return String(t || '').replace(/\s*[\(\[][^\)\]]*[\)\]]\s*$/, '').replace(/\s+/g, ' ').trim(); }
+  function authorMatches(name, wanted) {
+    var n = norm(name), toks = norm(wanted).replace(/[^a-z0-9 ]/g, '').split(' ').filter(Boolean);
+    if (!toks.length) return false;
+    var plain = n.replace(/[^a-z0-9 ]/g, '');
+    return toks.every(function (t) { return plain.indexOf(t) >= 0; });
+  }
+  /* The author's books from Apple Books, Open Library and Google Books, each with picture addresses. */
+  async function fetchCatalog(author, series) {
+    var key = norm(author) + '|' + norm(series);
+    if (catCache.has(key)) return catCache.get(key);
+    var out = [], seen = new Set();
+    function add(title, urls, src) {
+      var t = cleanCatTitle(title); if (!t || !urls.length) return;
+      var k = norm(t); if (seen.has(k)) return; seen.add(k);
+      out.push({ title: titleCase(t), urls: urls, src: src });
+    }
+    var terms = [author]; if (series) terms.push(author + ' ' + series);
+    var jobs = [];
+    terms.forEach(function (term) {
+      jobs.push(getJson('https://itunes.apple.com/search?media=ebook&entity=ebook&limit=200&term=' + encodeURIComponent(term)).then(function (j) {
+        (j.results || []).forEach(function (r) {
+          if (!authorMatches(r.artistName, author)) return;
+          var a = r.artworkUrl100 || r.artworkUrl60; if (!a) return;
+          add(r.trackName, [a.replace(/\/\d+x\d+bb\./, '/200x200bb.'), a], 'Apple Books');
+        });
+      }));
     });
-  }
-  async function coverBitmapUrl(b) {
-    var id = b.coverId, src = isLink(id) ? id : urlCache.get(id);
-    return canvasFromSrc(src);
-  }
-  async function canvasFromSrc(src) {
-    if (!src) throw new Error('nocover');
-    var blob = await (await fetch(src, { mode: 'cors' })).blob();
-    var img = await new Promise(function (res, rej) { var u = URL.createObjectURL(blob), i = new Image(); i.onload = function () { URL.revokeObjectURL(u); res(i); }; i.onerror = function () { URL.revokeObjectURL(u); rej(new Error('img')); }; i.src = u; });
-    var W = 1100, sc = Math.min(2, W / img.naturalWidth), cv = document.createElement('canvas');
-    cv.width = Math.round(img.naturalWidth * sc); cv.height = Math.round(img.naturalHeight * sc);
-    var cx = cv.getContext('2d'); cx.drawImage(img, 0, 0, cv.width, cv.height);
-    return cv;
-  }
-  /* The title is usually the biggest lettering. Keep the large, confident words, in reading order, and leave out the author's name. */
-  /* Words from titles already saved. Words from the same author count most. */
-  function buildVocab(author, skipId) {
-    var own = new Set(), all = new Set(), k = norm(author);
-    books.forEach(function (b) {
-      if (b.id === skipId) return;
-      String(b.title || '').toLowerCase().split(/[^a-z0-9']+/).forEach(function (w) {
-        if (w.length < 4) return;
-        all.add(w); if (norm(b.author) === k) own.add(w);
+    jobs.push(getJson('https://openlibrary.org/search.json?limit=100&fields=title,author_name,cover_i&author=' + encodeURIComponent(author)).then(function (j) {
+      (j.docs || []).forEach(function (d) {
+        if (!d.cover_i || !(d.author_name || []).some(function (n) { return authorMatches(n, author); })) return;
+        add(d.title, ['https://covers.openlibrary.org/b/id/' + d.cover_i + '-M.jpg'], 'Open Library');
       });
-    });
-    return { own: own, all: all };
+    }));
+    jobs.push(getJson('https://www.googleapis.com/books/v1/volumes?maxResults=40&printType=books&q=' + encodeURIComponent('inauthor:"' + author + '"')).then(function (j) {
+      (j.items || []).forEach(function (it) {
+        var v = it.volumeInfo || {}, im = v.imageLinks || {}, base = im.thumbnail || im.smallThumbnail;
+        if (!base || !(v.authors || []).some(function (n) { return authorMatches(n, author); })) return;
+        add(v.title, [base.replace('http://', 'https://').replace('&edge=curl', '')], 'Google Books');
+      });
+    }));
+    await Promise.all(jobs.map(function (p) { return p.catch(function () {}); }));
+    catCache.set(key, out);
+    return out;
   }
-  function lev(a, b) {
-    var m = a.length, n = b.length, d = [], i, j;
-    for (i = 0; i <= m; i++) d[i] = [i];
-    for (j = 1; j <= n; j++) d[0][j] = j;
-    for (i = 1; i <= m; i++) for (j = 1; j <= n; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-    return d[m][n];
+  /* A tiny picture signature: 12 by 16 pixels of colour. Two pictures of the same cover come out close. */
+  async function coverSig(blob) {
+    var src;
+    try { src = await createImageBitmap(blob); } catch (e) { src = await loadImg(blob); }
+    var big = document.createElement('canvas'); big.width = 48; big.height = 64;
+    var bx = big.getContext('2d'); bx.imageSmoothingEnabled = true; bx.imageSmoothingQuality = 'high'; bx.drawImage(src, 0, 0, 48, 64);
+    var c = document.createElement('canvas'); c.width = 12; c.height = 16;
+    var x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(big, 0, 0, 12, 16);
+    var d = x.getImageData(0, 0, 12, 16).data, out = [];
+    for (var i = 0; i < d.length; i += 4) out.push(d[i], d[i + 1], d[i + 2]);
+    return out;
   }
-  /* Returns the known word a misread word most likely meant, or '' if none is close enough. */
-  function snapWord(word, vocab) {
-    var w = String(word || '').toLowerCase().replace(/[^a-z0-9']/g, '');
-    if (!vocab || w.length < 4) return '';
-    if (vocab.own.has(w) || vocab.all.has(w)) return w;
-    var best = '', bd = 99;
-    function scan(set, maxD) { set.forEach(function (v) { if (Math.abs(v.length - w.length) > maxD) return; var d = lev(w, v); if (d <= maxD && d < bd) { bd = d; best = v; } }); }
-    scan(vocab.own, w.length >= 7 ? 2 : 1);
-    if (!best && w.length >= 5) scan(vocab.all, 1);
-    return best;
+  function sigDiff(a, b) {
+    if (!a || !b || a.length !== b.length) return 999;
+    var s = 0; for (var i = 0; i < a.length; i++) s += Math.abs(a[i] - b[i]);
+    return s / a.length;
   }
-  function guessFromWords(words, author, series, vocab) {
-    var tok = function (t) { return String(t || '').toLowerCase().replace(/[^a-z0-9']/g, ''); };
-    var skip = {}; norm(author).split(' ').forEach(function (w) { var k = tok(w); if (k) skip[k] = 1; });
-    var ws = (words || []).map(function (w) { var bb = w.bbox || {}; return { t: String(w.text || '').replace(/[^A-Za-z0-9'’&!?.:,\-]/g, ''), h: (bb.y1 - bb.y0) || 0, y: bb.y0 || 0, x: bb.x0 || 0, c: w.confidence || 0 }; })
-      .map(function (w) {
-        var sn = snapWord(w.t, vocab);
-        if (sn && sn !== tok(w.t)) { w.t = sn; w.c = Math.max(w.c, 60); w.snapped = true; }
-        return w;
-      })
-      .filter(function (w) { return w.t.replace(/[^A-Za-z0-9]/g, '').length >= 2 && (w.c >= 55 || w.snapped) && /[A-Za-z]/.test(w.t) && !skip[tok(w.t)]; });
-    if (!ws.length) return '';
-    var mx0 = Math.max.apply(null, ws.map(function (w) { return w.h; }));
-    ws.sort(function (a, b) { return Math.abs(a.y - b.y) > mx0 * 0.5 ? a.y - b.y : a.x - b.x; });
-    /* the series name is already known, so take it out wherever it appears in a row */
-    var st0 = norm(series).split(' ').map(tok).filter(Boolean);
-    var forms = st0.length ? [st0] : [];
-    if (st0.length > 1 && st0[0] === 'the') forms.push(st0.slice(1));
-    forms.forEach(function (st) {
-      for (var i = 0; i + st.length <= ws.length;) {
-        var hit = true, mh = 0;
-        for (var j = 0; j < st.length; j++) { if (tok(ws[i + j].t) !== st[j]) { hit = false; break; } mh = Math.max(mh, ws[i + j].h); }
-        /* if the match is as big as other words, it may really be part of the title, so leave it */
-        var others = hit && mh >= mx0 * 0.9 && ws.some(function (w, k) { return (k < i || k >= i + st.length) && w.h >= mx0 * 0.9; });
-        if (hit && !others) ws.splice(i, st.length); else i++;
-      }
-    });
-    if (!ws.length) return '';
-    var mx = Math.max.apply(null, ws.map(function (w) { return w.h; }));
-    var big = ws.filter(function (w) { return w.h >= mx * 0.6; });
-    var joined = big.slice(0, 8).map(function (w) { return w.t.length > 1 && w.t === w.t.toUpperCase() ? w.t.toLowerCase() : w.t; }).join(' ');
-    return titleCase(joined);
+  async function candidateSig(c) {
+    if (c.sig !== undefined) return c.sig;
+    c.sig = null;
+    for (var i = 0; i < c.urls.length && !c.sig; i++) {
+      try { var r = await withTimeout(fetch(c.urls[i], { mode: 'cors' }), 9000); if (r.ok) c.sig = await coverSig(await r.blob()); } catch (e) {}
+    }
+    return c.sig;
   }
-  /* One cover, one guess (used by the edit screen). */
-  async function readOneCover(src, author, series, skipId) {
-    var T = await loadTesseract();
-    if (!ocrWorker) { ocrWorker = await T.createWorker('eng'); try { await ocrWorker.setParameters({ tessedit_pageseg_mode: '11' }); } catch (e) {} }
-    var cv = await canvasFromSrc(src);
-    var out = await ocrWorker.recognize(cv);
-    var d = out && out.data || {}, words = d.words;
-    if (!words && d.blocks) { words = []; d.blocks.forEach(function (bl) { (bl.paragraphs || []).forEach(function (pg) { (pg.lines || []).forEach(function (ln) { (ln.words || []).forEach(function (w) { words.push(w); }); }); }); }); }
-    return guessFromWords(words, author, series, buildVocab(author, skipId));
+  var MATCH_MAX = 42;
+  /* Returns { best, alts } where best is a title (or '') and alts are the closest few titles. */
+  async function guessFromCatalog(blob, book, onStatus) {
+    var author = authorName(book); if (author === 'Unknown author') return { best: '', alts: [], error: 'noauthor' };
+    var mine = await coverSig(blob);
+    var cat = await fetchCatalog(author, book.series || '');
+    if (!cat.length) return { best: '', alts: [], error: 'nocatalog' };
+    var have = new Set(books.filter(function (x) { return x.id !== book.id && norm(x.author) === norm(author) && String(x.title || '').trim(); }).map(function (x) { return norm(cleanCatTitle(x.title)); }));
+    var pool = cat.filter(function (c) { return !have.has(norm(c.title)); });
+    var idx = 0, done = 0, workers = [];
+    async function work() { while (idx < pool.length) { var c = pool[idx++]; await candidateSig(c); done++; if (onStatus) onStatus(done, pool.length); } }
+    for (var w = 0; w < 6; w++) workers.push(work());
+    await Promise.all(workers);
+    var scored = pool.filter(function (c) { return c.sig; }).map(function (c) { return { t: c.title, d: sigDiff(mine, c.sig) }; }).sort(function (a, b) { return a.d - b.d; });
+    if (!scored.length) return { best: '', alts: [], error: 'noimages' };
+    return { best: scored[0].d <= MATCH_MAX ? scored[0].t : '', alts: scored.slice(0, 3).map(function (s) { return s.t; }) };
+  }
+  async function coverBlobFor(b) {
+    var src = isLink(b.coverId) ? b.coverId : urlCache.get(b.coverId);
+    if (!src) throw new Error('nocover');
+    return await (await fetch(src, { mode: 'cors' })).blob();
+  }
+  function whyText(err) {
+    return err === 'noauthor' ? 'Add the author first.' : err === 'nocatalog' ? 'No books were found online for this author.' : err === 'noimages' ? 'Found the author’s books but could not load their pictures.' : '';
   }
   function openReadTitles(from) {
     var cands = books.filter(function (b) { return !String(b.title || '').trim() && b.coverId; });
@@ -2255,47 +2258,41 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
     function setMsg(t, err) { msg.textContent = t || ''; msg.className = 'msg' + (err ? ' err' : ''); }
     var closeB = h('button', { class: 'btn', type: 'button', onclick: closeSheet }, 'Cancel');
     if (!cands.length) {
-      showSheet([h('h2', { id: 'sheetTitle', text: 'Read titles from covers' }), h('p', { class: 'hint', text: 'Every book that has a cover already has a title.' }), h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: closeSheet }, 'Close'))], from, null);
+      showSheet([h('h2', { id: 'sheetTitle', text: 'Find titles from covers' }), h('p', { class: 'hint', text: 'Every book that has a cover already has a title.' }), h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: closeSheet }, 'Close'))], from, null);
       return;
     }
-    var list = h('div', { class: 'brokenlist' }), results = [], stop = false, running = false;
-    var startB = h('button', { class: 'btn primary', type: 'button' }, 'Read ' + plural(cands.length, 'cover'));
+    var list = h('div', { class: 'brokenlist' }), results = [], running = false;
+    var startB = h('button', { class: 'btn primary', type: 'button' }, 'Look up ' + plural(cands.length, 'cover'));
     var saveB = h('button', { class: 'btn primary', type: 'button', hidden: true }, 'Save titles');
     function draw() {
       list.replaceChildren.apply(list, results.map(function (r) {
-        var inp = h('input', { class: 'in', type: 'text', value: r.guess, placeholder: 'No guess. Type a title', 'aria-label': 'Title', autocomplete: 'off' });
+        var inp = h('input', { class: 'in', type: 'text', value: r.guess, placeholder: 'No match. Type a title', 'aria-label': 'Title', autocomplete: 'off' });
         inp.addEventListener('input', function () { r.guess = inp.value; });
         inp.addEventListener('blur', function () { var v = titleCase(inp.value); if (v !== inp.value) { inp.value = v; r.guess = v; } });
+        var alts = (r.alts || []).filter(function (a) { return a !== r.guess; }).map(function (a) {
+          return h('button', { class: 'btn', type: 'button', onclick: function () { r.guess = a; inp.value = a; draw(); } }, a);
+        });
         var src = coverSrc(r.b.coverId, true);
-        return h('div', { class: 'srow' }, h('div', { class: 'thumb' }, src ? h('img', { src: src, alt: '' }) : h('div', { class: 'ph', text: 'No cover' })), h('div', { class: 'scol' }, inp, h('span', { class: 'by', text: authorName(r.b) })));
+        return h('div', { class: 'srow' }, h('div', { class: 'thumb' }, src ? h('img', { src: src, alt: '' }) : h('div', { class: 'ph', text: 'No cover' })),
+          h('div', { class: 'scol' }, inp, h('span', { class: 'by', text: authorName(r.b) + (r.b.series ? ' · ' + r.b.series : '') }), alts.length ? h('div', { class: 'row' }, alts) : null));
       }));
     }
     startB.onclick = async function () {
-      if (running) return; running = true; startB.disabled = true; results = []; stop = false;
-      try {
-        setMsg('Getting the reader ready. This needs internet the first time…');
-        var T = await loadTesseract();
-        if (!ocrWorker) { ocrWorker = await T.createWorker('eng'); try { await ocrWorker.setParameters({ tessedit_pageseg_mode: '11' }); } catch (e) {} }
-        for (var i = 0; i < cands.length && !stop; i++) {
-          var b = cands[i];
-          setMsg('Reading ' + (i + 1) + ' of ' + cands.length + '…');
-          var guess = '';
-          try {
-            var cv = await coverBitmapUrl(b);
-            var out = await ocrWorker.recognize(cv);
-            var d = out && out.data || {}, words = d.words;
-            if (!words && d.blocks) { words = []; d.blocks.forEach(function (bl) { (bl.paragraphs || []).forEach(function (pg) { (pg.lines || []).forEach(function (ln) { (ln.words || []).forEach(function (w) { words.push(w); }); }); }); }); }
-            guess = guessFromWords(words, b.author, b.series, buildVocab(b.author, b.id));
-          } catch (e) { guess = ''; }
-          results.push({ b: b, guess: guess }); draw();
-        }
-        var found = results.filter(function (r) { return r.guess; }).length;
-        setMsg('Found a guess for ' + found + ' of ' + results.length + '. Fix any that are off, then save. Blank ones are skipped.');
-        saveB.hidden = false; startB.hidden = true;
-      } catch (e) {
-        setMsg('Could not load the reader. Check your internet connection and try again.', true); startB.disabled = false;
+      if (running) return; running = true; startB.disabled = true; results = [];
+      var lastErr = '';
+      for (var i = 0; i < cands.length; i++) {
+        var b = cands[i], guess = '', alts = [];
+        setMsg('Looking up ' + (i + 1) + ' of ' + cands.length + '…');
+        try {
+          var blob = await coverBlobFor(b);
+          var r = await guessFromCatalog(blob, b, function (n, t) { setMsg('Looking up ' + (i + 1) + ' of ' + cands.length + ' (comparing ' + n + ' of ' + t + ')…'); });
+          guess = r.best; alts = r.alts; if (r.error) lastErr = whyText(r.error);
+        } catch (e) { lastErr = 'Could not look this up. Check your internet connection.'; }
+        results.push({ b: b, guess: guess, alts: alts }); draw();
       }
-      running = false;
+      var found = results.filter(function (r) { return r.guess; }).length;
+      setMsg('Matched ' + found + ' of ' + results.length + '. Where the app was unsure, tap one of the nearby titles or type it. Blank ones are skipped.' + (lastErr && !found ? ' ' + lastErr : ''), !found && !!lastErr);
+      saveB.hidden = false; startB.hidden = true; running = false;
     };
     saveB.onclick = async function () {
       saveB.disabled = true; var n = 0;
@@ -2305,8 +2302,8 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
       } catch (e) { setMsg('Saved ' + n + ', then stopped. Tap save again to continue.', true); saveB.disabled = false; }
     };
     showSheet([
-      h('h2', { id: 'sheetTitle', text: 'Read titles from covers' }),
-      h('p', { class: 'hint', text: plural(cands.length, 'book') + ' with a cover and no title. The app reads the lettering on each cover and makes a first guess, leaving out the author and series names it already knows. Nothing is saved until you tap Save, and you can fix any guess.' }),
+      h('h2', { id: 'sheetTitle', text: 'Find titles from covers' }),
+      h('p', { class: 'hint', text: plural(cands.length, 'book') + ' with a cover and no title. The app looks up the author’s books online and picks the one whose cover looks most like yours. Needs internet. Nothing is saved until you tap Save, and you can fix any guess.' }),
       list, msg,
       h('div', { class: 'actions' }, closeB, startB, saveB)
     ], from, null);
