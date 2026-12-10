@@ -538,7 +538,24 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
 (function () {
   if ('serviceWorker' in navigator) { window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); }); }
   function seriesNum(v) { var m = /\d+(?:[.,]\d+)?/.exec(String(v == null ? '' : v)); return m ? parseFloat(m[0].replace(',', '.')) : NaN; }
-  var APP_VERSION = 'v92';
+  /* A series can start with its order number ("1 A Shade of Vampire"). It is saved that way and shown as (01) A Shade of Vampire. */
+  function splitSeries(v) {
+    var m = /^\s*#?(\d+(?:\.\d+)?)[.)]?\s+(\S.*)$/.exec(String(v == null ? '' : v));
+    return m ? { no: m[1], name: m[2].trim() } : { no: '', name: String(v == null ? '' : v).trim() };
+  }
+  function joinSeries(no, name) {
+    var n = String(no || '').trim().replace(/[^0-9.]/g, ''), nm = titleCase(name);
+    if (!nm) return '';
+    if (n && isFinite(parseFloat(n))) return String(parseFloat(n)) + ' ' + nm;
+    return nm;
+  }
+  function seriesLabel(v) {
+    var p = splitSeries(v);
+    if (!p.no) return p.name;
+    var f = parseFloat(p.no), ip = String(Math.floor(f)), rest = p.no.indexOf('.') >= 0 ? p.no.slice(p.no.indexOf('.')) : '';
+    return '(' + (ip.length < 2 ? '0' + ip : ip) + rest + ') ' + p.name;
+  }
+  var APP_VERSION = 'v93';
   /* Home screen apps hold on to old copies. On launch, look for a newer version and jump to it. */
   function checkForUpdate(manual) {
     return fetch(location.pathname + '?check=' + Date.now(), { cache: 'no-store' })
@@ -1358,7 +1375,10 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
             Array.from(bySeries.values()).sort(function (a, b) {
               var da = seriesRead(a), db2 = seriesRead(b);
               if (da !== db2) return da ? 1 : -1;
-              return cmp(titleKey(a.name), titleKey(b.name));
+              var pa = splitSeries(a.name), pb = splitSeries(b.name), xa = pa.no !== '', xb = pb.no !== '';
+              if (xa !== xb) return xa ? -1 : 1;
+              if (xa && parseFloat(pa.no) !== parseFloat(pb.no)) return parseFloat(pa.no) - parseFloat(pb.no);
+              return cmp(titleKey(pa.name), titleKey(pb.name));
             }).forEach(function (sr) {
               sr.items.sort(function (a, b) {
                 var na = seriesNum(a.seriesNo), nb = seriesNum(b.seriesNo);
@@ -1373,7 +1393,7 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
               var allKin = (function () { var k = norm(g.name), n = norm(sr.name), m = books.filter(function (b) { return norm(b.author) === k && norm(b.series || '') === n; }); return m.some(function (b) { return b.inKindle; }); })();
               var sk2 = 's:' + gk + '|' + norm(sr.name), sCol = collapsed.has(sk2);
               var sToggle = function () { anchorKey = gk; if (collapsed.has(sk2)) collapsed.delete(sk2); else collapsed.add(sk2); saveCollapsed(); render(); };
-              kids.push(h('div', { class: 'subrail clickable' + (sdone ? ' done' : '') + (allKin && !sdone ? ' kin' : '') + (sCol ? ' closed' : ''), 'data-gk': gk, 'data-series': sr.name, role: 'button', tabindex: '0', 'aria-expanded': String(!sCol), title: sCol ? 'Open this series' : 'Collapse this series', onclick: sToggle, onkeydown: function (e) { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); sToggle(); } } }, h('span', { class: 'schev', 'aria-hidden': 'true' }), h('span', { class: 'sname', text: sr.name }), sdone ? h('span', { class: 'stag', title: 'Series complete' }, h('b', { text: '✓' }), h('span', { class: 'stxt', text: ' COMPLETE' })) : null, h('span', { class: 'scount', text: plural(sr.items.length, 'book') }),
+              kids.push(h('div', { class: 'subrail clickable' + (sdone ? ' done' : '') + (allKin && !sdone ? ' kin' : '') + (sCol ? ' closed' : ''), 'data-gk': gk, 'data-series': sr.name, role: 'button', tabindex: '0', 'aria-expanded': String(!sCol), title: sCol ? 'Open this series' : 'Collapse this series', onclick: sToggle, onkeydown: function (e) { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); sToggle(); } } }, h('span', { class: 'schev', 'aria-hidden': 'true' }), h('span', { class: 'sname', text: seriesLabel(sr.name) }), sdone ? h('span', { class: 'stag', title: 'Series complete' }, h('b', { text: '✓' }), h('span', { class: 'stxt', text: ' COMPLETE' })) : null, h('span', { class: 'scount', text: plural(sr.items.length, 'book') }),
                 h('button', { class: 'addbtn', type: 'button', title: 'Add a book to ' + sr.name, 'aria-label': 'Add a book to ' + sr.name, onclick: function (e) { e.stopPropagation(); openAdd(e.currentTarget, { author: g.name, series: sr.name }); }, onkeydown: function (e) { e.stopPropagation(); } }, '+ Add'),
                 h('button', { class: 'addbtn rmbtn', type: 'button', title: 'Rename ' + sr.name, 'aria-label': 'Rename the series ' + sr.name, onclick: function (e) { e.stopPropagation(); openRenameSeries(e.currentTarget, g, sr); }, onkeydown: function (e) { e.stopPropagation(); } }, '✎'),
                 h('button', { class: 'addbtn rmbtn' + (sdone ? ' on' : ''), type: 'button', 'aria-pressed': String(sdone), title: sdone ? 'Series complete. Tap to undo' : 'Mark this series complete', 'aria-label': (sdone ? 'Unmark ' : 'Mark ') + sr.name + ' as complete', onclick: function (e) { e.stopPropagation(); toggleSeriesDone(g.name, sr.name); }, onkeydown: function (e) { e.stopPropagation(); } }, '✓')));
@@ -1500,7 +1520,12 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
     var staged = [], saving = false;
     var msg = h('p', { class: 'msg', role: 'status' });
     var authorIn = h('input', { id: 'fAuthor', class: 'in', type: 'text', list: 'authorList', autocomplete: 'off', placeholder: 'Brandon Sanderson', value: preset.author || '' });
-    var seriesAdd = h('input', { id: 'fSeries', class: 'in', type: 'text', list: 'seriesList', autocomplete: 'off', placeholder: 'Optional', value: preset.series || '' });
+    var presetS = splitSeries(preset.series || '');
+    var seriesNoAdd = h('input', { id: 'fSeriesNo', class: 'in cno', type: 'text', inputmode: 'decimal', autocomplete: 'off', placeholder: '#', 'aria-label': 'Series number', value: presetS.no });
+    var seriesAdd = h('input', { id: 'fSeries', class: 'in ctitle', type: 'text', list: 'seriesList', autocomplete: 'off', placeholder: 'Optional', 'aria-label': 'Series name', value: presetS.name });
+    function seriesFull() { return joinSeries(seriesNoAdd.value, seriesAdd.value); }
+    /* Picking a saved series like "1 A Shade of Vampire" from the list splits into the number and name boxes. */
+    seriesAdd.addEventListener('change', function () { var sp = splitSeries(seriesAdd.value); if (sp.no && !seriesNoAdd.value.trim()) { seriesNoAdd.value = sp.no; seriesAdd.value = sp.name; } });
     seriesAdd.addEventListener('blur', function () { var v = titleCase(seriesAdd.value); if (v !== seriesAdd.value) seriesAdd.value = v; });
     var seriesAddDl = h('datalist', { id: 'seriesList' }, uniqueSeries().map(function (a) { return h('option', { value: a }); }));
     var dl = h('datalist', { id: 'authorList' }, uniqueAuthors().map(function (a) { return h('option', { value: a }); }));
@@ -1515,7 +1540,7 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
     /* Series mode: a series name is typed, so books are just a number and a title. */
     function isSeries() { return !!seriesAdd.value.trim(); }
     function nextStart() {
-      var k = norm(authorIn.value), n = norm(seriesAdd.value), mx = 0;
+      var k = norm(authorIn.value), n = norm(seriesFull()), mx = 0;
       books.forEach(function (b) { if (norm(b.author) === k && norm(b.series || '') === n) { var v = seriesNum(b.seriesNo); if (v > mx) mx = Math.floor(v); } });
       return mx + 1;
     }
@@ -1593,7 +1618,7 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
       saveBtn.textContent = isSeries() ? 'Add ' + plural(ready, 'book') : (staged.length ? 'Add ' + plural(staged.length, 'book') : 'Add shelf only');
       saveBtn.disabled = saving;
       hint.hidden = staged.length > 0 || isSeries();
-      pickRow.hidden = isSeries();
+      pickRow.hidden = isSeries(); rowsLbl.hidden = !isSeries();
       addRowBtn.hidden = !isSeries();
     }
 
@@ -1621,6 +1646,7 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
     } }, 'Add without cover'));
 
     var pickRow = h('div', { class: 'row' }, pickers);
+    var rowsLbl = h('span', { class: 'hint', text: 'Book number and title', hidden: true });
     var addRowBtn = h('button', { class: 'btn', type: 'button', onclick: function () { addRow(true); } }, '+ Add another row');
     var wasSeries = isSeries();
     function seriesChanged() {
@@ -1630,7 +1656,7 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
       if (now !== wasSeries) { wasSeries = now; renderStaged(); }
     }
     seriesAdd.addEventListener('input', function () { if (isSeries() !== wasSeries) seriesChanged(); });
-    seriesAdd.addEventListener('change', seriesChanged);
+    seriesAdd.addEventListener('change', seriesChanged); seriesNoAdd.addEventListener('change', seriesChanged);
     authorIn.addEventListener('change', function () { if (isSeries()) renumber(); });
 
     sheet.onsubmit = async function (e) {
@@ -1663,7 +1689,7 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
           var up = s.file ? await uploadCover(s.file) : null;
           if (i === 0) setAddFocus(author);
           var ref = db.collection('books').doc();
-          await ref.set({ title: titleCase(s.title), author: author, coverId: up ? up.id : null, color: up ? up.color : null, accent: up ? up.accent : null, dh: up ? up.dh : null, inKindle: !!s.inKindle, status: s.read ? 'read' : 'unread', finishedAt: s.read ? Date.now() : null, series: titleCase(seriesAdd.value), seriesNo: String(s.no || '').trim(), createdAt: Date.now() });
+          await ref.set({ title: titleCase(s.title), author: author, coverId: up ? up.id : null, color: up ? up.color : null, accent: up ? up.accent : null, dh: up ? up.dh : null, inKindle: !!s.inKindle, status: s.read ? 'read' : 'unread', finishedAt: s.read ? Date.now() : null, series: seriesFull(), seriesNo: String(s.no || '').trim(), createdAt: Date.now() });
           done.push(s);
         }
         sheetBusy = false; saving = false;
@@ -1681,10 +1707,9 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
     showSheet([
       h('h2', { id: 'sheetTitle', text: 'Add books' }),
       h('label', { class: 'field' }, h('span', { text: 'Author' }), authorIn, dl),
-      h('label', { class: 'field' }, h('span', { text: 'Series' }), seriesAdd, seriesAddDl),
-      numRow(seriesAdd),
+      h('div', { class: 'field' }, h('span', { text: 'Series number and name' }), h('div', { class: 'crow' }, seriesNoAdd, seriesAdd), seriesAddDl),
       pickRow,
-      hint, list, addRowBtn, msg,
+      hint, rowsLbl, list, addRowBtn, msg,
       h('div', { class: 'actions' }, cancelBtn, saveBtn)
     ], from, authorIn);
   }
@@ -1810,7 +1835,11 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
     titleIn.addEventListener('blur', function () { var v = titleCase(titleIn.value); if (v !== titleIn.value) titleIn.value = v; });
     var authorIn = h('input', { id: 'eAuthor', class: 'in', type: 'text', list: 'authorList2', value: b.author || '', autocomplete: 'off' });
     var dl = h('datalist', { id: 'authorList2' }, uniqueAuthors().map(function (a) { return h('option', { value: a }); }));
-    var seriesIn = h('input', { id: 'eSeries', class: 'in', type: 'text', list: 'seriesList2', value: b.series || '', autocomplete: 'off', placeholder: 'Optional, e.g. Stormlight Archive' });
+    var curS = splitSeries(b.series || '');
+    var seriesNoSIn = h('input', { id: 'eSeriesNoS', class: 'in cno', type: 'text', inputmode: 'decimal', autocomplete: 'off', placeholder: '#', 'aria-label': 'Series number', value: curS.no });
+    var seriesIn = h('input', { id: 'eSeries', class: 'in ctitle', type: 'text', list: 'seriesList2', value: curS.name, autocomplete: 'off', placeholder: 'Optional, e.g. Stormlight Archive', 'aria-label': 'Series name' });
+    function sFull() { return joinSeries(seriesNoSIn.value, seriesIn.value); }
+    seriesIn.addEventListener('change', function () { var sp = splitSeries(seriesIn.value); if (sp.no && !seriesNoSIn.value.trim()) { seriesNoSIn.value = sp.no; seriesIn.value = sp.name; } });
     seriesIn.addEventListener('blur', function () { var v = titleCase(seriesIn.value); if (v !== seriesIn.value) { seriesIn.value = v; } });
     var seriesDl = h('datalist', { id: 'seriesList2' }, uniqueSeries().map(function (a) { return h('option', { value: a }); }));
     var seriesNoIn = h('input', { id: 'eSeriesNo', class: 'in cno', type: 'text', inputmode: 'decimal', value: b.seriesNo == null ? '' : String(b.seriesNo), autocomplete: 'off', placeholder: '#', 'aria-label': 'Number in series' });
@@ -1897,7 +1926,7 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
         var patch = { title: titleCase(titleIn.value), author: author, status: statusIn.value, inKindle: kindleIn.checked };
         if (statusIn.value === 'read') { if (b.status !== 'read' || !b.finishedAt) patch.finishedAt = Date.now(); } else patch.finishedAt = null;
         patch.flat = false;
-        patch.series = titleCase(seriesIn.value);
+        patch.series = sFull();
         patch.seriesNo = seriesNoIn.value.trim();
         if (newFile) { var up = await uploadCover(newFile); patch.coverId = up.id; patch.color = up.color; patch.accent = up.accent; patch.dh = up.dh; }
         if (newSpine) {
@@ -1921,7 +1950,7 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
     var doneLbl = h('label', { class: 'chk' }, doneIn, 'Series Completed');
     var doneTouched = false;
     function syncDone() {
-      var sv = seriesIn.value.trim(), au = authorIn.value.trim();
+      var sv = sFull(), au = authorIn.value.trim();
       doneIn.disabled = !sv; doneLbl.style.opacity = sv ? '' : '0.5';
       if (!doneTouched) doneIn.checked = !!sv && seriesIsDone(au, sv);
     }
@@ -1935,7 +1964,7 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
       try {
         setMsg('Looking up the author\u2019s books\u2026');
         var blob = newFile ? newFile : await coverBlobFor(b);
-        var r = await guessFromCatalog(blob, { id: b.id, author: authorIn.value, series: seriesIn.value }, function (n, t) { setMsg('Comparing ' + n + ' of ' + t + '\u2026'); });
+        var r = await guessFromCatalog(blob, { id: b.id, author: authorIn.value, series: seriesIn.value.trim() }, function (n, t) { setMsg('Comparing ' + n + ' of ' + t + '\u2026'); });
         var alts = (r.alts || []);
         altRow.replaceChildren.apply(altRow, alts.map(function (a) { return h('button', { class: 'btn', type: 'button', onclick: function () { titleIn.value = a; syncRead(); setMsg('Fix it if it is off, then save.'); } }, a); }));
         if (r.best) { titleIn.value = r.best; syncRead(); altRow.replaceChildren.apply(altRow, alts.filter(function (a) { return a !== r.best; }).map(function (a) { return h('button', { class: 'btn', type: 'button', onclick: function () { titleIn.value = a; syncRead(); } }, a); })); setMsg('Best match. Fix it if it is off, then save.'); }
@@ -1945,16 +1974,16 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
       readBusy = false; readBtn.disabled = false;
     };
     doneIn.addEventListener('change', function () { doneTouched = true; });
-    seriesIn.addEventListener('input', syncDone); authorIn.addEventListener('input', syncDone);
+    seriesIn.addEventListener('input', syncDone); seriesNoSIn.addEventListener('input', syncDone); authorIn.addEventListener('input', syncDone);
     syncDone(); syncRead();
     showSheet([
       h('h2', { id: 'sheetTitle', text: 'Edit book' }),
       h('div', { class: 'editcover' }, thumb, h('div', { class: 'row' }, coverCol)),
-      h('div', { class: 'field' }, h('span', { text: 'Number and title' }), h('div', { class: 'crow' }, seriesNoIn, titleIn)),
+      h('div', { class: 'field' }, h('span', { text: 'Book number and title' }), h('div', { class: 'crow' }, seriesNoIn, titleIn)),
       readRow,
       altRow,
       h('label', { class: 'field' }, h('span', { text: 'Author' }), authorIn, dl),
-      h('label', { class: 'field' }, h('span', { text: 'Series' }), seriesIn, seriesDl),
+      h('div', { class: 'field' }, h('span', { text: 'Series number and name' }), h('div', { class: 'crow' }, seriesNoSIn, seriesIn), seriesDl),
       msg,
       h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: closeSheet }, 'Cancel'), saveBtn),
       danger
