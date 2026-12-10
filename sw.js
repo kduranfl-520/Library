@@ -1,5 +1,5 @@
 // Kelly's Library offline cache
-var APP = 'lib-app-v86', EXT = 'lib-ext-v1';
+var APP = 'lib-app-v87', EXT = 'lib-ext-v1';
 var SHELL = ['./', 'index.html', 'manifest.json', 'apple-touch-icon.png', 'favicon.png', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(APP).then(function (c) { return c.addAll(SHELL); }).then(function () { return self.skipWaiting(); }));
