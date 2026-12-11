@@ -563,7 +563,7 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
     if (books.some(function (x) { return norm(x.author) === ka && norm(x.series || '') === ks; })) return;
     collapsed.add('s:' + ka + '|' + ks); saveCollapsed();
   }
-  var APP_VERSION = 'v106';
+  var APP_VERSION = 'v107';
   /* Home screen apps hold on to old copies. On launch, look for a newer version and jump to it. */
   function checkForUpdate(manual) {
     return fetch(location.pathname + '?check=' + Date.now(), { cache: 'no-store' })
@@ -1379,6 +1379,9 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
         });
         sortedGroups.forEach(function (g) {
           g.items.sort(function (a, b) {
+            var na = seriesNum(a.seriesNo), nb = seriesNum(b.seriesNo), ha = isFinite(na), hb = isFinite(nb);
+            if (ha && hb && na !== nb) return na - nb;
+            if (ha !== hb) return ha ? -1 : 1;
             var ta = String(a.title || '').trim(), tb = String(b.title || '').trim();
             if (!ta !== !tb) return ta ? -1 : 1;
             return cmp(titleKey(ta), titleKey(tb));
