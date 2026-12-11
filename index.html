@@ -556,7 +556,7 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
     var f = parseFloat(p.no), ip = String(Math.floor(f)), rest = p.no.indexOf('.') >= 0 ? p.no.slice(p.no.indexOf('.')) : '';
     return '(' + (ip.length < 2 ? '0' + ip : ip) + rest + ') ' + p.name;
   }
-  var APP_VERSION = 'v96';
+  var APP_VERSION = 'v97';
   /* Home screen apps hold on to old copies. On launch, look for a newer version and jump to it. */
   function checkForUpdate(manual) {
     return fetch(location.pathname + '?check=' + Date.now(), { cache: 'no-store' })
@@ -1575,6 +1575,7 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
           ct.addEventListener('keydown', function (e) {
             if (e.key !== 'Enter') return;
             e.preventDefault();
+            var cased = titleCase(ct.value); if (cased !== ct.value) { ct.value = cased; } s.title = ct.value;
             var i = staged.indexOf(s), nxt = null;
             for (var j = i + 1; j < staged.length; j++) if (!staged[j].file) { nxt = staged[j]; break; }
             if (nxt && nxt.titleEl) nxt.titleEl.focus(); else if (ct.value.trim()) addRow(true);
