@@ -556,7 +556,7 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
     var f = parseFloat(p.no), ip = String(Math.floor(f)), rest = p.no.indexOf('.') >= 0 ? p.no.slice(p.no.indexOf('.')) : '';
     return '(' + (ip.length < 2 ? '0' + ip : ip) + rest + ') ' + p.name;
   }
-  var APP_VERSION = 'v101';
+  var APP_VERSION = 'v102';
   /* Home screen apps hold on to old copies. On launch, look for a newer version and jump to it. */
   function checkForUpdate(manual) {
     return fetch(location.pathname + '?check=' + Date.now(), { cache: 'no-store' })
@@ -901,6 +901,13 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
   async function searchCovers(title, author) {
     var q = (title + ' ' + author).trim(), out = [];
     var jobs = [
+      /* the title on its own, keeping only books by this author, so the title is not drowned out by the author's other books */
+      title && author ? getJson('https://itunes.apple.com/search?media=ebook&entity=ebook&limit=25&term=' + encodeURIComponent(title)).then(function (j) {
+        (j.results || []).forEach(function (r) {
+          var a = r.artworkUrl100 || r.artworkUrl60; if (!a || !authorMatches(r.artistName, author)) return;
+          out.push({ src: 'Apple Books', label: r.trackName || '', urls: [a.replace(/\/\d+x\d+bb\./, '/1400x1400bb.'), a.replace(/\/\d+x\d+bb\./, '/600x600bb.'), a] });
+        });
+      }) : Promise.resolve(),
       getJson('https://itunes.apple.com/search?media=ebook&entity=ebook&limit=12&term=' + encodeURIComponent(q)).then(function (j) {
         (j.results || []).forEach(function (r) {
           var a = r.artworkUrl100 || r.artworkUrl60; if (!a) return;
@@ -964,8 +971,15 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
       var my = ++token, q = qIn.value.trim();
       if (!q) { setMsg('Type a title first.', true); return; }
       grid.replaceChildren(); setMsg('Searching…');
-      var found = await searchCovers(q, '');
+      var untouched = q === ((opts.title || '') + ' ' + (opts.author || '')).trim() && String(opts.title || '').trim();
+      var found = untouched ? await searchCovers(String(opts.title).trim(), String(opts.author || '').trim()) : await searchCovers(q, '');
       if (my !== token) return;
+      /* books whose name matches the title come first, and repeats are dropped */
+      var tw = norm(untouched ? opts.title : q).replace(/[^a-z0-9 ]/g, '').split(' ').filter(function (w) { return w.length > 2; });
+      var seenU = new Set();
+      found = found.filter(function (f) { var k = f.urls[f.urls.length - 1]; if (seenU.has(k)) return false; seenU.add(k); return true; })
+        .map(function (f, i) { var lb = norm(f.label).replace(/[^a-z0-9 ]/g, ''); return { f: f, i: i, sc: tw.filter(function (w) { return lb.indexOf(w) >= 0; }).length }; })
+        .sort(function (a, b) { return b.sc - a.sc || a.i - b.i; }).map(function (x) { return x.f; });
       if (!found.length) { setMsg('Nothing came back. Check your connection, change the words, or try Google Images in Safari.', true); return; }
       setMsg('Found ' + plural(found.length, 'result') + '. Checking picture sizes…');
       var loaded = await Promise.all(found.map(function (f) { return loadFirst(f.urls).then(function (r) { return r ? Object.assign({}, f, r) : null; }); }));
