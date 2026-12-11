@@ -554,9 +554,9 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
     var p = splitSeries(v);
     if (!p.no) return p.name;
     var f = parseFloat(p.no), ip = String(Math.floor(f)), rest = p.no.indexOf('.') >= 0 ? p.no.slice(p.no.indexOf('.')) : '';
-    return '(' + (ip.length < 2 ? '0' + ip : ip) + rest + ') ' + p.name;
+    return '(' + (ip.length < 2 && ip !== '0' ? '0' + ip : ip) + rest + ') ' + p.name;
   }
-  var APP_VERSION = 'v104';
+  var APP_VERSION = 'v105';
   /* Home screen apps hold on to old copies. On launch, look for a newer version and jump to it. */
   function checkForUpdate(manual) {
     return fetch(location.pathname + '?check=' + Date.now(), { cache: 'no-store' })
