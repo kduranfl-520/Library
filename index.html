@@ -556,7 +556,7 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
     var f = parseFloat(p.no), ip = String(Math.floor(f)), rest = p.no.indexOf('.') >= 0 ? p.no.slice(p.no.indexOf('.')) : '';
     return '(' + (ip.length < 2 ? '0' + ip : ip) + rest + ') ' + p.name;
   }
-  var APP_VERSION = 'v95';
+  var APP_VERSION = 'v96';
   /* Home screen apps hold on to old copies. On launch, look for a newer version and jump to it. */
   function checkForUpdate(manual) {
     return fetch(location.pathname + '?check=' + Date.now(), { cache: 'no-store' })
@@ -1263,7 +1263,7 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
       render();
     } }, 'A-Z by ' + (sortBy === 'last' ? 'last name' : 'first name')));
     viewEl.replaceChildren.apply(viewEl, chips);
-    var authorKeys = Array.from(new Set(books.map(function (b) { return norm(b.author); }).filter(Boolean)));
+    var authorKeys = Array.from(new Set(books.concat(emptyShelves).map(function (b) { return norm(b.author); }).filter(Boolean)));
     var openCount = authorKeys.filter(function (k) { return !collapsed.has(k); }).length + books.filter(function (b) { return b.series && !collapsed.has('s:' + norm(b.author) + '|' + norm(b.series)); }).length;
     foldEl.hidden = authorKeys.length < 2 && !books.some(function (b) { return String(b.series || '').trim(); });
     foldEl.replaceChildren(
@@ -1674,7 +1674,7 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
         if (books.concat(emptyShelves).some(function (x) { return norm(x.author) === k0; })) { setMsg('That author already has a shelf.', true); return; }
         saving = true; sheetBusy = true; saveBtn.disabled = true;
         setAddFocus(author);
-        try { await db.collection('books').doc().set({ shelfOnly: true, author: author, createdAt: Date.now() }); sheetBusy = false; saving = false; closeSheet(); }
+        try { collapsed.add(k0); saveCollapsed(); await db.collection('books').doc().set({ shelfOnly: true, author: author, createdAt: Date.now() }); sheetBusy = false; saving = false; closeSheet(); }
         catch (err) { saving = false; sheetBusy = false; saveBtn.disabled = false; setMsg(errText(err), true); }
         return;
       }
