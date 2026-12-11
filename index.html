@@ -556,7 +556,7 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
     var f = parseFloat(p.no), ip = String(Math.floor(f)), rest = p.no.indexOf('.') >= 0 ? p.no.slice(p.no.indexOf('.')) : '';
     return '(' + (ip.length < 2 ? '0' + ip : ip) + rest + ') ' + p.name;
   }
-  var APP_VERSION = 'v100';
+  var APP_VERSION = 'v101';
   /* Home screen apps hold on to old copies. On launch, look for a newer version and jump to it. */
   function checkForUpdate(manual) {
     return fetch(location.pathname + '?check=' + Date.now(), { cache: 'no-store' })
@@ -983,11 +983,9 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
       }));
     }
     qIn.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); qIn.blur(); run(); } });
-    var safari = h('a', { class: 'btn', rel: 'noopener', style: 'flex:1;display:flex;justify-content:center;text-decoration:none;', text: 'Google Images' });
-    var goodreads = h('a', { class: 'btn', rel: 'noopener', style: 'flex:1;display:flex;justify-content:center;text-decoration:none;', text: 'Goodreads' });
+    var safari = h('a', { class: 'btn', rel: 'noopener', style: 'flex:1;display:flex;justify-content:center;text-decoration:none;', text: 'Google Images in Safari' });
     function setSafari() {
       safari.href = 'x-safari-https://www.google.com/search?tbm=isch&q=' + encodeURIComponent(qIn.value.trim() + ' book cover');
-      goodreads.href = 'x-safari-https://www.goodreads.com/search?q=' + encodeURIComponent(qIn.value.trim());
     }
     qIn.addEventListener('input', setSafari); setSafari();
     /* Paste an image address (for example from Amazon). Amazon's size codes are removed to get the full-size picture. */
@@ -1009,7 +1007,7 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
     panel.append(
       h('h2', { text: 'Find a cover' }),
       h('div', { class: 'pickbar' }, qIn, h('button', { class: 'btn primary', type: 'button', onclick: run }, 'Search')),
-      h('div', { class: 'pickbar' }, safari, goodreads),
+      h('div', { class: 'pickbar' }, safari),
       h('div', { class: 'pickbar' }, linkIn, h('button', { class: 'btn', type: 'button', onclick: useLink }, 'Use link')),
       msg, grid,
       h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: close }, 'Cancel'))
