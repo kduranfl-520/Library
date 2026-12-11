@@ -556,7 +556,7 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
     var f = parseFloat(p.no), ip = String(Math.floor(f)), rest = p.no.indexOf('.') >= 0 ? p.no.slice(p.no.indexOf('.')) : '';
     return '(' + (ip.length < 2 ? '0' + ip : ip) + rest + ') ' + p.name;
   }
-  var APP_VERSION = 'v98';
+  var APP_VERSION = 'v99';
   /* Home screen apps hold on to old copies. On launch, look for a newer version and jump to it. */
   function checkForUpdate(manual) {
     return fetch(location.pathname + '?check=' + Date.now(), { cache: 'no-store' })
@@ -959,7 +959,7 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
     var msg = h('p', { class: 'msg', role: 'status' });
     var token = 0, busy2 = false;
     function setMsg(t, err) { msg.textContent = t || ''; msg.className = 'msg' + (err ? ' err' : ''); }
-    function close() { token++; layer.remove(); if (opts.onClose) opts.onClose(); }
+    function close() { token++; layer.remove(); document.removeEventListener('visibilitychange', peekClipboard); window.removeEventListener('focus', peekClipboard); if (opts.onClose) opts.onClose(); }
     async function run() {
       var my = ++token, q = qIn.value.trim();
       if (!q) { setMsg('Type a title first.', true); return; }
@@ -1010,6 +1010,18 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
       msg, grid,
       h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'button', onclick: close }, 'Cancel'))
     );
+    /* Coming back from Safari: if an image link was copied, put it in the paste box. */
+    var lastPeek = '';
+    async function peekClipboard() {
+      if (document.visibilityState === 'hidden' || !layer.isConnected || busy2 || linkIn.value.trim()) return;
+      try {
+        var t = ((await navigator.clipboard.readText()) || '').trim();
+        if (!t || t === lastPeek || !/^https?:\/\/\S+$/i.test(t) || t.length > 2000) return;
+        lastPeek = t; linkIn.value = t;
+        setMsg('Found a link you copied. Tap Use link to use it as the cover.');
+      } catch (e) {}
+    }
+    document.addEventListener('visibilitychange', peekClipboard); window.addEventListener('focus', peekClipboard);
     document.body.append(layer);
     layer.addEventListener('mousedown', function (e) { if (e.target === layer) close(); });
     run();
