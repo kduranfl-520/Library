@@ -556,7 +556,14 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
     var f = parseFloat(p.no), ip = String(Math.floor(f)), rest = p.no.indexOf('.') >= 0 ? p.no.slice(p.no.indexOf('.')) : '';
     return '(' + (ip.length < 2 && ip !== '0' ? '0' + ip : ip) + rest + ') ' + p.name;
   }
-  var APP_VERSION = 'v105';
+  /* A series shelf that does not exist yet starts out collapsed. */
+  function foldNewSeries(author, series) {
+    if (!String(series || '').trim()) return;
+    var ka = norm(author), ks = norm(series);
+    if (books.some(function (x) { return norm(x.author) === ka && norm(x.series || '') === ks; })) return;
+    collapsed.add('s:' + ka + '|' + ks); saveCollapsed();
+  }
+  var APP_VERSION = 'v106';
   /* Home screen apps hold on to old copies. On launch, look for a newer version and jump to it. */
   function checkForUpdate(manual) {
     return fetch(location.pathname + '?check=' + Date.now(), { cache: 'no-store' })
@@ -1717,6 +1724,7 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
       }
       var bad = staged.filter(function (s) { return !s.file && !s.title.trim(); });
       if (bad.length) { setMsg('Books without a cover need a title.', true); return; }
+      foldNewSeries(author, seriesFull());
       saving = true; sheetBusy = true; renderStaged();
       var done = [];
       try {
@@ -1966,6 +1974,7 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
       if (!titleIn.value.trim() && !b.coverId && !newFile) { setMsg('A book without a cover needs a title.', true); titleIn.focus(); return; }
       saving = true; sheetBusy = true; saveBtn.disabled = true; setMsg('Saving…');
       try {
+        foldNewSeries(author, sFull());
         var patch = { title: titleCase(titleIn.value), author: author, status: statusIn.value, inKindle: kindleIn.checked };
         if (statusIn.value === 'read') { if (b.status !== 'read' || !b.finishedAt) patch.finishedAt = Date.now(); } else patch.finishedAt = null;
         patch.flat = false;
