@@ -556,7 +556,7 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
     var f = parseFloat(p.no), ip = String(Math.floor(f)), rest = p.no.indexOf('.') >= 0 ? p.no.slice(p.no.indexOf('.')) : '';
     return '(' + (ip.length < 2 ? '0' + ip : ip) + rest + ') ' + p.name;
   }
-  var APP_VERSION = 'v102';
+  var APP_VERSION = 'v103';
   /* Home screen apps hold on to old copies. On launch, look for a newer version and jump to it. */
   function checkForUpdate(manual) {
     return fetch(location.pathname + '?check=' + Date.now(), { cache: 'no-store' })
@@ -958,6 +958,12 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
     return new File([blob], (name || 'cover') + '.jpg', { type: blob.type || 'image/jpeg' });
   }
   function openCoverPicker(opts) {
+    /* With no title yet, search by the series name and book number so the author's other books do not crowd the results. */
+    var tt = String(opts.title || '').trim();
+    if (!tt || tt === 'Untitled') {
+      var sn = String(opts.series || '').trim(), no = seriesNum(opts.no);
+      opts = Object.assign({}, opts, { title: sn ? sn + (isNaN(no) ? '' : ' book ' + Math.floor(no)) : '' });
+    }
     var layer = h('div', { class: 'scrim pickscrim', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Find a cover' });
     var panel = h('div', { class: 'sheet pickpanel' });
     layer.append(panel);
@@ -1635,7 +1641,7 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
         } }, '×');
         var find = s.file ? null : h('button', { class: 'btn', type: 'button', onclick: function () {
           if (saving) return;
-          openCoverPicker({ title: s.title, author: authorIn.value, onPick: async function (f) {
+          openCoverPicker({ title: s.title, series: seriesAdd.value, no: s.no, author: authorIn.value, onPick: async function (f) {
             var dh = null; try { dh = await dHash(f); } catch (e) {}
             var dup = dh ? await findDuplicate(dh, staged.filter(function (x) { return x !== s; }), null) : null;
             if (dup) { setMsg('That cover is already ' + (dup.staged ? 'chosen' : 'on your shelf as ' + (String(dup.title || '').trim() || 'a book without a title')) + '.', true); return false; }
@@ -1823,7 +1829,7 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
       msg,
       h('div', { class: 'actions' },
         b.coverId || !assets ? null : h('button', { class: 'btn', type: 'button', onclick: function () {
-          openCoverPicker({ title: title, author: authorName(b), onPick: async function (f) {
+          openCoverPicker({ title: title, series: splitSeries(b.series).name, no: b.seriesNo, author: authorName(b), onPick: async function (f) {
             var dh = null; try { dh = await dHash(f); } catch (e) {}
             var dup = dh ? await findDuplicate(dh, [], b.id) : null;
             if (dup) { setMsg('That cover is already on your shelf' + (String(dup.title || '').trim() ? ' (' + dup.title + ')' : '') + '.', true); return false; }
@@ -1906,7 +1912,7 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
         fileIn.value = '';
       });
       coverCol.push(h('button', { class: 'btn', type: 'button', onclick: function () {
-        openCoverPicker({ title: titleIn.value, author: authorIn.value, onPick: async function (f) {
+        openCoverPicker({ title: titleIn.value, series: seriesIn.value, no: seriesNoIn.value, author: authorIn.value, onPick: async function (f) {
           var dhE = null; try { dhE = await dHash(f); } catch (e) {}
           var dupE = dhE ? await findDuplicate(dhE, [], b.id) : null;
           if (dupE) { setMsg('That cover is already on your shelf' + (String(dupE.title || '').trim() ? ' (' + dupE.title + ')' : '') + '.', true); return false; }
@@ -2417,7 +2423,7 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
           h('div', { class: 'brokentxt' }, h('strong', { text: title }), h('span', { class: 'by', text: authorName(b) })),
           h('div', { class: 'row' },
             h('button', { class: 'btn primary', type: 'button', onclick: function () {
-              openCoverPicker({ title: title, author: authorName(b), onPick: async function (f) {
+              openCoverPicker({ title: title, series: splitSeries(b.series).name, no: b.seriesNo, author: authorName(b), onPick: async function (f) {
                 var up = await uploadCover(f);
                 await db.doc('books/' + b.id).update({ coverId: up.id, color: up.color, accent: up.accent, dh: up.dh });
                 gone();
