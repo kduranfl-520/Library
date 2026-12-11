@@ -183,6 +183,7 @@ select.in { padding-right: 8px; }
   box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.35);
 }
 .plate.done { background: #9A9A9A; color: #2B2B2B; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.35); }
+.plate.noshelf { background: transparent; color: var(--rail-fg); box-shadow: none; padding-left: 0; }
 .plate.reading { background: #1C8C8C; color: #FFFFFF; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 0 8px rgba(40, 200, 200, 0.55); }
 .emptyshelf { padding: 22px 16px; text-align: center; font-size: 13px; color: var(--rail-fg); opacity: .8; }
 .rail.clickable { cursor: pointer; }
@@ -555,7 +556,7 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
     var f = parseFloat(p.no), ip = String(Math.floor(f)), rest = p.no.indexOf('.') >= 0 ? p.no.slice(p.no.indexOf('.')) : '';
     return '(' + (ip.length < 2 ? '0' + ip : ip) + rest + ') ' + p.name;
   }
-  var APP_VERSION = 'v94';
+  var APP_VERSION = 'v95';
   /* Home screen apps hold on to old copies. On launch, look for a newer version and jump to it. */
   function checkForUpdate(manual) {
     return fetch(location.pathname + '?check=' + Date.now(), { cache: 'no-store' })
@@ -1359,7 +1360,7 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
             class: 'rail clickable' + (isCol ? ' closed' : ''), 'data-gk': gk, role: 'button', tabindex: '0', 'aria-expanded': String(!isCol),
             title: isCol ? 'Open this shelf' : 'Collapse this shelf', onclick: toggle,
             onkeydown: function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } }
-          }, h('span', { class: 'chev', 'aria-hidden': 'true' }), h('h2', authorLinkDoc(g.name) ? { class: 'plate haslink' + (isRd(g) ? ' reading' : isDone(g) ? ' done' : ''), title: 'Open website to check for new books by ' + g.name, onclick: function (e) { e.stopPropagation(); window.open(authorLinkDoc(g.name).link, '_blank', 'noopener'); } } : { class: 'plate' + (isRd(g) ? ' reading' : isDone(g) ? ' done' : '') }, h('span', { class: 'pl', text: g.name })), h('span', { class: 'count' }, plural(g.items.length, 'book'), h('span', { class: 'ck' + (isCol && k > 0 ? ' strong' : ''), text: (isCol && k > 0 ? k + ' in Kindle' : ' · ' + k + ' in Kindle') })),
+          }, h('span', { class: 'chev', 'aria-hidden': 'true' }), h('h2', authorLinkDoc(g.name) ? { class: 'plate haslink' + (isRd(g) ? ' reading' : isDone(g) ? ' done' : allOf(g).length === 0 ? ' noshelf' : ''), title: 'Open website to check for new books by ' + g.name, onclick: function (e) { e.stopPropagation(); window.open(authorLinkDoc(g.name).link, '_blank', 'noopener'); } } : { class: 'plate' + (isRd(g) ? ' reading' : isDone(g) ? ' done' : allOf(g).length === 0 ? ' noshelf' : '') }, h('span', { class: 'pl', text: g.name })), h('span', { class: 'count' }, plural(g.items.length, 'book'), h('span', { class: 'ck' + (isCol && k > 0 ? ' strong' : ''), text: (isCol && k > 0 ? k + ' in Kindle' : ' · ' + k + ' in Kindle') })),
             h('button', { class: 'addbtn', type: 'button', title: 'Add a book to ' + g.name, 'aria-label': 'Add a book to ' + g.name, onclick: function (e) { e.stopPropagation(); openAdd(e.currentTarget, { author: g.name }); }, onkeydown: function (e) { e.stopPropagation(); } }, '+ Add'),
             h('button', { class: 'addbtn rmbtn', type: 'button', title: 'Edit ' + g.name, 'aria-label': 'Edit ' + g.name, onclick: function (e) { e.stopPropagation(); openRenameShelf(e.currentTarget, g); }, onkeydown: function (e) { e.stopPropagation(); } }, '✎'),
             h('button', { class: 'addbtn rmbtn', type: 'button', title: 'Remove ' + g.name + ' shelf', 'aria-label': 'Remove the ' + g.name + ' shelf', onclick: function (e) { e.stopPropagation(); openRemoveShelf(e.currentTarget, g); }, onkeydown: function (e) { e.stopPropagation(); } }, '✕'))];
@@ -2579,6 +2580,7 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
         h('h3', { text: 'Author name plates' }),
         row(h('span', { class: 'plate' }, h('span', { class: 'pl', text: 'Author' })), '', [b('Plain plate (yellow or brown): '), 'nothing on this shelf is being read right now, and some books are still unfinished.']),
         row(h('span', { class: 'plate reading' }, h('span', { class: 'pl', text: 'Author' })), '', [b('Teal glow: '), 'you are reading at least one book by this author. These shelves jump to the top of the page.']),
+        row(h('span', { class: 'plate noshelf' }, h('span', { class: 'pl', text: 'Author' })), '', [b('No highlight: '), 'there are no books on this shelf yet.']),
         row(h('span', { class: 'plate done' }, h('span', { class: 'pl', text: 'Author' })), '', [b('Gray: '), 'every book on this shelf is marked Finished.']),
         row(h('span', { class: 'plate haslink' }, h('span', { class: 'pl', text: 'Author' })), '', [b('Dotted underline: '), 'a website is saved for new books. Tap the name to open it. Tap anywhere else on the bar to open or close the shelf.']),
         h('h3', { text: 'On the bookcase' }),
