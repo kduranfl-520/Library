@@ -556,7 +556,7 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
     var f = parseFloat(p.no), ip = String(Math.floor(f)), rest = p.no.indexOf('.') >= 0 ? p.no.slice(p.no.indexOf('.')) : '';
     return '(' + (ip.length < 2 ? '0' + ip : ip) + rest + ') ' + p.name;
   }
-  var APP_VERSION = 'v103';
+  var APP_VERSION = 'v104';
   /* Home screen apps hold on to old copies. On launch, look for a newer version and jump to it. */
   function checkForUpdate(manual) {
     return fetch(location.pathname + '?check=' + Date.now(), { cache: 'no-store' })
@@ -984,16 +984,17 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
       var tw = norm(untouched ? opts.title : q).replace(/[^a-z0-9 ]/g, '').split(' ').filter(function (w) { return w.length > 2; });
       var seenU = new Set();
       found = found.filter(function (f) { var k = f.urls[f.urls.length - 1]; if (seenU.has(k)) return false; seenU.add(k); return true; })
-        .map(function (f, i) { var lb = norm(f.label).replace(/[^a-z0-9 ]/g, ''); return { f: f, i: i, sc: tw.filter(function (w) { return lb.indexOf(w) >= 0; }).length }; })
-        .sort(function (a, b) { return b.sc - a.sc || a.i - b.i; }).map(function (x) { return x.f; });
+        .map(function (f, i) { var lb = norm(f.label).replace(/[^a-z0-9 ]/g, ''); return { f: Object.assign({}, f, { sc: tw.filter(function (w) { return lb.indexOf(w) >= 0; }).length }), i: i }; })
+        .sort(function (a, b) { return b.f.sc - a.f.sc || a.i - b.i; }).map(function (x) { return x.f; });
+      var anyMatch = found.some(function (f) { return f.sc > 0; });
       if (!found.length) { setMsg('Nothing came back. Check your connection, change the words, or try Google Images in Safari.', true); return; }
       setMsg('Found ' + plural(found.length, 'result') + '. Checking picture sizes…');
       var loaded = await Promise.all(found.map(function (f) { return loadFirst(f.urls).then(function (r) { return r ? Object.assign({}, f, r) : null; }); }));
       if (my !== token) return;
       var seen = new Set();
-      var good = loaded.filter(function (x) { if (!x || x.w < 120 || seen.has(x.url)) return false; seen.add(x.url); return true; }).sort(function (a, b) { return b.w * b.h - a.w * a.h; });
+      var good = loaded.filter(function (x) { if (!x || x.w < 120 || seen.has(x.url)) return false; seen.add(x.url); return true; }).sort(function (a, b) { return (b.sc || 0) - (a.sc || 0) || b.w * b.h - a.w * a.h; });
       if (!good.length) { setMsg('No usable pictures were found. Try different words, or Google Images in Safari.', true); return; }
-      setMsg('Tap a cover to use it. Biggest first.');
+      setMsg(anyMatch || !tw.length ? 'Tap a cover to use it. Best matches for the title first.' : 'No book with that title was found, so these are other books by the author. Try Google Images in Safari.');
       grid.replaceChildren.apply(grid, good.map(function (c) {
         return h('button', { class: 'pickitem', type: 'button', title: c.label, onclick: async function () {
           if (busy2) return; busy2 = true; setMsg('Saving that cover…');
