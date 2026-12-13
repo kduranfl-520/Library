@@ -566,7 +566,7 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
     if (books.some(function (x) { return norm(x.author) === ka && norm(x.series || '') === ks; })) return;
     collapsed.add('s:' + ka + '|' + ks); saveCollapsed();
   }
-  var APP_VERSION = 'v118';
+  var APP_VERSION = 'v119';
   /* Home screen apps hold on to old copies. On launch, look for a newer version and jump to it. */
   function checkForUpdate(manual) {
     return fetch(location.pathname + '?check=' + Date.now(), { cache: 'no-store' })
@@ -1966,7 +1966,9 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
       fileIn.addEventListener('change', async function () {
         var f = fileIn.files && fileIn.files[0];
         if (!f) return;
-        f = await memFile(f); fileIn.value = '';
+        setMsg('Reading photo…');
+        try { f = await memFile(f); } catch (e0) {}
+        fileIn.value = '';
         try {
           var dhE = await dHash(f);
           var dupE = await findDuplicate(dhE, [], b.id);
@@ -1975,8 +1977,8 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
         newFile = f;
         var u = URL.createObjectURL(f); sheetUrls.push(u);
         setThumb(u);
+        setMsg('New cover ready. Save to apply it.');
         if (!titleIn.value.trim()) titleIn.value = guessTitle(f.name);
-        fileIn.value = '';
       });
       coverCol.push(h('button', { class: 'btn', type: 'button', onclick: function () {
         openCoverPicker({ title: titleIn.value, series: seriesIn.value, no: seriesNoIn.value, author: authorIn.value, onPick: async function (f) {
@@ -2722,6 +2724,20 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
     }, 120);
   });
   fab.addEventListener('click', function (e) { openAdd(e.currentTarget); });
+  /* If iOS restarts the app while the photo picker is open, say so instead of silently losing the pick. */
+  (function () {
+    try {
+      document.addEventListener('click', function (e) { var l = e.target && e.target.closest && e.target.closest('label.pick'); if (l) sessionStorage.setItem('lib-pick', String(Date.now())); }, true);
+      document.addEventListener('change', function (e) { if (e.target && e.target.type === 'file') sessionStorage.removeItem('lib-pick'); }, true);
+      var t = parseInt(sessionStorage.getItem('lib-pick') || '0', 10);
+      if (t && Date.now() - t < 10 * 60 * 1000) {
+        sessionStorage.removeItem('lib-pick');
+        var bn = h('div', { role: 'status', style: 'position:fixed;left:12px;right:12px;top:12px;z-index:50;background:#7a2e2e;color:#fff;padding:12px 14px;border-radius:12px;font-size:15px;box-shadow:0 4px 14px rgba(0,0,0,.4)' }, 'The app restarted while you were choosing a photo, so the photo was lost. iOS closes it when memory is low. Close other apps and try again. (Tap to dismiss)');
+        bn.onclick = function () { bn.remove(); }; setTimeout(function () { bn.remove(); }, 15000);
+        document.body.append(bn);
+      }
+    } catch (e) {}
+  })();
   /* Keep the Add books button pinned to the bottom of what is actually visible, even when iOS shifts the visual viewport while scrolling. */
   (function () {
     var vv = window.visualViewport, raf = 0;
