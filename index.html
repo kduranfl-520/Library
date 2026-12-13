@@ -566,7 +566,7 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
     if (books.some(function (x) { return norm(x.author) === ka && norm(x.series || '') === ks; })) return;
     collapsed.add('s:' + ka + '|' + ks); saveCollapsed();
   }
-  var APP_VERSION = 'v115';
+  var APP_VERSION = 'v116';
   /* Home screen apps hold on to old copies. On launch, look for a newer version and jump to it. */
   function checkForUpdate(manual) {
     return fetch(location.pathname + '?check=' + Date.now(), { cache: 'no-store' })
@@ -714,7 +714,7 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
   function applyLayout() {
     var st = document.documentElement.style, w = layoutPref.w, a = layoutPref.a, vw = document.documentElement.clientWidth || window.innerWidth;
     st.setProperty('--pw', w + '%');
-    st.setProperty('--pad', w === 100 ? '3px' : '16px');
+    st.setProperty('--pad', w === 100 ? '12px' : '16px');
     st.setProperty('--ml', a === 'left' ? '0' : 'auto');
     st.setProperty('--mr', a === 'right' ? '0' : 'auto');
     var gap = vw * (100 - w) / 100;
