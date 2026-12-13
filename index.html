@@ -566,7 +566,7 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
     if (books.some(function (x) { return norm(x.author) === ka && norm(x.series || '') === ks; })) return;
     collapsed.add('s:' + ka + '|' + ks); saveCollapsed();
   }
-  var APP_VERSION = 'v116';
+  var APP_VERSION = 'v117';
   /* Home screen apps hold on to old copies. On launch, look for a newer version and jump to it. */
   function checkForUpdate(manual) {
     return fetch(location.pathname + '?check=' + Date.now(), { cache: 'no-store' })
@@ -2715,6 +2715,21 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
     }, 120);
   });
   fab.addEventListener('click', function (e) { openAdd(e.currentTarget); });
+  /* Keep the Add books button pinned to the bottom of what is actually visible, even when iOS shifts the visual viewport while scrolling. */
+  (function () {
+    var vv = window.visualViewport, raf = 0;
+    if (!vv) return;
+    function pin() {
+      raf = 0;
+      var dy = vv.offsetTop + vv.height - window.innerHeight, dx = vv.offsetLeft + vv.width - window.innerWidth;
+      if (Math.abs(dy) < 1) dy = 0; if (Math.abs(dx) < 1) dx = 0;
+      fab.style.transform = (dx || dy) ? 'translate(' + dx + 'px,' + dy + 'px)' : '';
+    }
+    function sched() { if (!raf) raf = requestAnimationFrame(pin); }
+    vv.addEventListener('scroll', sched); vv.addEventListener('resize', sched);
+    window.addEventListener('scroll', sched, { passive: true }); window.addEventListener('resize', sched);
+    pin();
+  })();
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { fitTitles(shelf); fitPlates(shelf); });
   /* A small clear (x) button inside every text field, including ones that appear in sheets later. */
   /* Number row under a text field: tap digits without leaving the letter keyboard. */
