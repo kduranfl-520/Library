@@ -338,6 +338,7 @@ select.in { padding-right: 8px; }
 .dragging, .dragging body { user-select: none; -webkit-user-select: none; }
 .droptarget { outline: 2px solid #E3B84A; outline-offset: -2px; filter: brightness(1.25); }
 #shelf [data-bid], #shelf [data-bid] img { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.infobtn.zoombtn { right: calc(max(16px, env(safe-area-inset-right, 0px)) + 36px); width: auto; min-width: 26px; padding: 0 8px; border-radius: 13px; font: 600 12px/1 var(--font-sans, system-ui); font-style: normal; }
 .infobtn { position: absolute; right: max(16px, env(safe-area-inset-right, 0px)); top: calc(env(safe-area-inset-top, 0px) + 14px); width: 26px; height: 26px; padding: 0; border-radius: 50%; border: 1.5px solid var(--brass); background: transparent; color: var(--brass); font: italic 700 15px/1 Georgia, "Times New Roman", serif; cursor: pointer; display: grid; place-items: center; z-index: 2; }
 .infobtn:active { background: rgba(255, 255, 255, 0.12); }
 .lg { display: grid; gap: 14px; margin: 4px 0 8px; }
@@ -520,6 +521,7 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
 <body>
 <div class="wrap">
   <header class="top">
+    <button class="infobtn zoombtn" id="zoomBtn" type="button" aria-label="Zoom: switch between 100% and 80%" title="Zoom 100% or 80%">100%</button>
     <button class="infobtn" id="infoBtn" type="button" aria-label="What the colors and icons mean" title="What the colors and icons mean">i</button>
     <h1>Kelly’s Library</h1>
     <p class="stats" id="stats">Loading your shelf</p>
@@ -564,7 +566,7 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
     if (books.some(function (x) { return norm(x.author) === ka && norm(x.series || '') === ks; })) return;
     collapsed.add('s:' + ka + '|' + ks); saveCollapsed();
   }
-  var APP_VERSION = 'v108';
+  var APP_VERSION = 'v109';
   /* Home screen apps hold on to old copies. On launch, look for a newer version and jump to it. */
   function checkForUpdate(manual) {
     return fetch(location.pathname + '?check=' + Date.now(), { cache: 'no-store' })
@@ -706,6 +708,17 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
   var scrim = document.getElementById('scrim');
   var sheet = document.getElementById('sheet');
   document.getElementById('infoBtn').addEventListener('click', function (e) { openLegend(e.currentTarget); });
+  /* Zoom: 100% uses the whole screen; 80% shrinks everything so more fits and nothing is cut off at the sides. */
+  var zoomBtn = document.getElementById('zoomBtn');
+  function zoomNow() { var z = parseFloat(document.documentElement.style.zoom); return z > 0 ? z : 1; }
+  function applyZoom(z) {
+    document.documentElement.style.zoom = z === 1 ? '' : String(z);
+    zoomBtn.textContent = Math.round(z * 100) + '%';
+    try { localStorage.setItem('lib-zoom', String(z)); } catch (e) {}
+    window.dispatchEvent(new Event('resize'));
+  }
+  zoomBtn.addEventListener('click', function () { applyZoom(zoomNow() === 1 ? 0.8 : 1); });
+  try { var sz = parseFloat(localStorage.getItem('lib-zoom')); if (sz === 0.8) applyZoom(0.8); } catch (e) {}
   var fab = document.getElementById('fab');
 
   function h(tag, attrs) {
@@ -1556,8 +1569,9 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
       if (scrim.hidden) { scrim.style.top = scrim.style.height = scrim.style.bottom = ''; sheet.style.maxHeight = ''; return; }
       var kb = window.innerHeight - vv.height - vv.offsetTop > 80 || vv.height < window.innerHeight - 80;
       if (!kb) { scrim.style.top = scrim.style.height = scrim.style.bottom = ''; sheet.style.maxHeight = ''; return; }
-      scrim.style.top = vv.offsetTop + 'px'; scrim.style.height = vv.height + 'px'; scrim.style.bottom = 'auto';
-      sheet.style.maxHeight = (vv.height - 12) + 'px';
+      var zf = parseFloat(document.documentElement.style.zoom) || 1;
+      scrim.style.top = (vv.offsetTop / zf) + 'px'; scrim.style.height = (vv.height / zf) + 'px'; scrim.style.bottom = 'auto';
+      sheet.style.maxHeight = ((vv.height - 12) / zf) + 'px';
       var a = document.activeElement;
       if (a && sheet.contains(a) && a.scrollIntoView) { try { a.scrollIntoView({ block: 'center' }); } catch (e) {} }
     }
