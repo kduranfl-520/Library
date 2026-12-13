@@ -566,7 +566,7 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
     if (books.some(function (x) { return norm(x.author) === ka && norm(x.series || '') === ks; })) return;
     collapsed.add('s:' + ka + '|' + ks); saveCollapsed();
   }
-  var APP_VERSION = 'v114';
+  var APP_VERSION = 'v115';
   /* Home screen apps hold on to old copies. On launch, look for a newer version and jump to it. */
   function checkForUpdate(manual) {
     return fetch(location.pathname + '?check=' + Date.now(), { cache: 'no-store' })
@@ -1589,11 +1589,18 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
       if (scrim.hidden) { scrim.style.top = scrim.style.height = scrim.style.bottom = ''; sheet.style.maxHeight = ''; return; }
       var kb = window.innerHeight - vv.height - vv.offsetTop > 80 || vv.height < window.innerHeight - 80;
       if (!kb) { scrim.style.top = scrim.style.height = scrim.style.bottom = ''; sheet.style.maxHeight = ''; return; }
-      var zf = parseFloat(document.documentElement.style.zoom) || 1;
-      scrim.style.top = (vv.offsetTop / zf) + 'px'; scrim.style.height = (vv.height / zf) + 'px'; scrim.style.bottom = 'auto';
-      sheet.style.maxHeight = ((vv.height - 12) / zf) + 'px';
+      var zf = 1;
+      var t = (vv.offsetTop / zf) + 'px', ht = (vv.height / zf) + 'px', mh = ((vv.height - 12) / zf) + 'px';
+      if (scrim.style.top !== t) scrim.style.top = t;
+      if (scrim.style.height !== ht) scrim.style.height = ht;
+      scrim.style.bottom = 'auto';
+      if (sheet.style.maxHeight !== mh) sheet.style.maxHeight = mh;
+      /* Only scroll the field into view if it is actually hidden. Re-centering on every viewport change fights the spacebar cursor drag. */
       var a = document.activeElement;
-      if (a && sheet.contains(a) && a.scrollIntoView) { try { a.scrollIntoView({ block: 'center' }); } catch (e) {} }
+      if (a && sheet.contains(a) && a.getBoundingClientRect) {
+        var r = a.getBoundingClientRect();
+        if (r.top < vv.offsetTop + 4 || r.bottom > vv.offsetTop + vv.height - 4) { try { a.scrollIntoView({ block: 'nearest' }); } catch (e) {} }
+      }
     }
     vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit);
     new MutationObserver(fit).observe(scrim, { attributes: true, attributeFilter: ['hidden'] });
