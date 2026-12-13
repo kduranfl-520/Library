@@ -139,6 +139,7 @@ select.in { padding-right: 8px; }
 .clrwrap > input::-webkit-search-cancel-button, .clrwrap > input::-webkit-search-decoration { -webkit-appearance: none; display: none; }
 .clrbtn { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 26px; height: 26px; padding: 0; border: 0; border-radius: 50%; background: var(--line); color: var(--muted); font: inherit; font-size: 16px; line-height: 1; cursor: pointer; display: grid; place-items: center; }
 .clrbtn[hidden] { display: none; }
+.tight .seg { flex-wrap: wrap; overflow-x: visible; }
 .seg { display: flex; flex-wrap: nowrap; gap: 6px; width: 100%; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
 .seg::-webkit-scrollbar { display: none; }
 .fold { width: 100%; display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-top: -2px; }
@@ -563,7 +564,7 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
     if (books.some(function (x) { return norm(x.author) === ka && norm(x.series || '') === ks; })) return;
     collapsed.add('s:' + ka + '|' + ks); saveCollapsed();
   }
-  var APP_VERSION = 'v107';
+  var APP_VERSION = 'v108';
   /* Home screen apps hold on to old copies. On launch, look for a newer version and jump to it. */
   function checkForUpdate(manual) {
     return fetch(location.pathname + '?check=' + Date.now(), { cache: 'no-store' })
@@ -1494,7 +1495,13 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
       while (size > 8 && avail > 0 && inner.scrollWidth > avail) { size -= 0.5; pl.style.fontSize = size + 'px'; }
     });
   }
-  window.addEventListener('resize', function () { fitPlates(shelf); fitCovers(shelf); fitSeriesNames(shelf); });
+  /* On screens with wide side margins (some foldable front screens) let the filter buttons wrap so none are cut off. */
+  function checkTight() {
+    var cs = getComputedStyle(document.body), sides = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+    document.documentElement.classList.toggle('tight', sides > 56 || window.innerWidth < 360);
+  }
+  checkTight(); window.addEventListener('orientationchange', checkTight);
+  window.addEventListener('resize', function () { checkTight(); fitPlates(shelf); fitCovers(shelf); fitSeriesNames(shelf); });
 
   /* ---------- sheet plumbing ---------- */
   function uniqueAuthors() {
