@@ -566,7 +566,7 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
     if (books.some(function (x) { return norm(x.author) === ka && norm(x.series || '') === ks; })) return;
     collapsed.add('s:' + ka + '|' + ks); saveCollapsed();
   }
-  var APP_VERSION = 'v117';
+  var APP_VERSION = 'v118';
   /* Home screen apps hold on to old copies. On launch, look for a newer version and jump to it. */
   function checkForUpdate(manual) {
     return fetch(location.pathname + '?check=' + Date.now(), { cache: 'no-store' })
@@ -803,7 +803,8 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
     if (c === 'rate_limited') return 'Too many uploads at once. Wait a moment and try again.';
     if (c === 'quota_exceeded') return 'This page has reached its record limit.';
     if (e && e.friendly) return e.friendly;
-    return 'Could not save. Check your connection and try again.';
+    if (e && (e.name === 'NotReadableError' || e.name === 'NotFoundError')) return 'Could not read that photo. Pick it again, or save a copy of it to Files first.';
+    return 'Could not save' + (e && e.name ? ' (' + e.name + (e.message ? ': ' + String(e.message).slice(0, 60) : '') + ')' : '') + '. Try again.';
   }
 
   function loadImg(file) {
@@ -816,6 +817,11 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
       };
       im.src = url;
     });
+  }
+  /* iPhone photo-library picks are temporary files that can vanish once the picker is cleared, so copy the bytes into memory straight away. */
+  async function memFile(f) {
+    if (!f || f.linkUrl) return f;
+    try { var buf = await f.arrayBuffer(); return new File([buf], f.name || 'photo.jpg', { type: f.type || 'image/jpeg', lastModified: f.lastModified || Date.now() }); } catch (e) { return f; }
   }
   /* Saved covers are kept small (480px, JPEG) so thousands of them stay light on the phone. */
   var COVER_MAX = 480, COVER_Q = 0.8;
@@ -1719,9 +1725,10 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
     }
 
     fileIn.addEventListener('change', async function () {
-      var picked = Array.prototype.slice.call(fileIn.files); fileIn.value = '';
+      var rawPicked = Array.prototype.slice.call(fileIn.files);
       var skipped = [];
       setMsg('Checking covers…');
+      var picked = await Promise.all(rawPicked.map(memFile)); fileIn.value = '';
       for (var i = 0; i < picked.length; i++) {
         var f = picked[i], dh = null;
         try { dh = await dHash(f); } catch (e) {}
@@ -1958,8 +1965,8 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
       var fileIn = h('input', { id: 'eFile', class: 'sr', type: 'file', accept: 'image/*' });
       fileIn.addEventListener('change', async function () {
         var f = fileIn.files && fileIn.files[0];
-        fileIn.value = '';
         if (!f) return;
+        f = await memFile(f); fileIn.value = '';
         try {
           var dhE = await dHash(f);
           var dupE = await findDuplicate(dhE, [], b.id);
@@ -1981,10 +1988,10 @@ button, label.btn, .chip, .fab, .addbtn { touch-action: manipulation; -webkit-ta
       } }, 'Find cover'));
       coverCol.push(h('label', { class: 'btn pick' }, b.coverId ? 'Replace cover' : 'Add cover', fileIn));
       var spineIn = h('input', { id: 'eSpine', class: 'sr', type: 'file', accept: 'image/*' });
-      spineIn.addEventListener('change', function () {
+      spineIn.addEventListener('change', async function () {
         var f = spineIn.files && spineIn.files[0];
         if (!f) return;
-        newSpine = f; dropSpine = false; spineIn.value = '';
+        f = await memFile(f); newSpine = f; dropSpine = false; spineIn.value = '';
         setMsg('Spine photo ready. Save to apply it.');
       });
       coverCol.push(h('label', { class: 'btn pick' }, b.spineId ? 'Replace spine photo' : 'Add spine photo', spineIn));
